@@ -1,3 +1,14 @@
 spring:
   application:
     name: highschool_management
+  profiles:
+    active: dev
+
+server:
+  port: 8081
+
+jwt:
+  signer-key: ${JWT_SIGNER_KEY}
+  issuer: ${JWT_ISSUER:highschool_management}
+  valid-duration: ${JWT_VALID_DURATION:3600}
+  refreshable-duration: ${JWT_REFRESHABLE_DURATION:7200}
