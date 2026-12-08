@@ -5,6 +5,8 @@ spring:
     active: dev
 
 server:
+  servlet:
+    context-path: /highschool_management
   port: 8081
 
 jwt:
@@ -12,3 +14,8 @@ jwt:
   issuer: ${JWT_ISSUER:highschool_management}
   valid-duration: ${JWT_VALID_DURATION:3600}
   refreshable-duration: ${JWT_REFRESHABLE_DURATION:7200}
+
+app:
+  admin:
+    ten-dang-nhap: admin
+    mat-khau: ${ADMIN_PASSWORD:ChangeMe@123}
