@@ -7,7 +7,7 @@ import com.example.highschool_management.dto.request.LogoutRequest;
 import com.example.highschool_management.dto.request.RefreshRequest;
 import com.example.highschool_management.dto.response.AuthenticationResponse;
 import com.example.highschool_management.dto.response.IntrospectResponse;
-import com.example.highschool_management.service.AuthenticationService;
+import com.example.highschool_management.service.Impl.AuthenticationServiceImpl;
 import com.nimbusds.jose.JOSEException;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ import java.text.ParseException;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
 public class AuthenticationController {
-    private final AuthenticationService authenticationService;
+    private final AuthenticationServiceImpl authenticationService;
 
     @PostMapping("/token")
     ApiResponse<AuthenticationResponse> token(

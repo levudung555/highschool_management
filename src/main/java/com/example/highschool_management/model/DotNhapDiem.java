@@ -7,8 +7,10 @@ import java.time.LocalDate;
 @Getter
 @Setter
 public class DotNhapDiem {
+    @com.fasterxml.jackson.annotation.JsonProperty("ma_dinh_danh")
     private Integer ma_dinh_danh;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("phien_ban")
     private Integer phien_ban;
 
     private Integer ma_hoc_ky;

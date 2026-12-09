@@ -1,7 +1,7 @@
 package com.example.highschool_management.configuration;
 
 import com.example.highschool_management.dto.request.IntrospectRequest;
-import com.example.highschool_management.service.AuthenticationService;
+import com.example.highschool_management.service.Impl.AuthenticationServiceImpl;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -24,7 +24,7 @@ public class CustomJwtDecoder implements JwtDecoder {
     @Value("${jwt.signer-key}")
     private String signerKey;
 
-    final AuthenticationService authenticationService;
+    final AuthenticationServiceImpl authenticationService;
     NimbusJwtDecoder nimbusJwtDecoder=null;
 
     @Override

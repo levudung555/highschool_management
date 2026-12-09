@@ -1,0 +1,73 @@
+{
+  "info": {
+    "name": "UC12 - Quản lý đợt nhập điểm",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8081/highschool_management/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "ma_hoc_ky", "value": "" },
+    { "key": "ma_cot_diem_1", "value": "" },
+    { "key": "ma_cot_diem_2", "value": "" },
+    { "key": "ma_dot_nhap_diem", "value": "" },
+    { "key": "phien_ban", "value": "1" }
+  ],
+  "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+  "item": [
+    {
+      "name": "Lấy cột điểm theo học kỳ và loại",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/cot-diem?ma_hoc_ky={{ma_hoc_ky}}&loai=TX"
+      }
+    },
+    {
+      "name": "Tạo đợt nhập điểm",
+      "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.result) {", "  pm.collectionVariables.set('ma_dot_nhap_diem', body.result.ma_dinh_danh);", "  pm.collectionVariables.set('phien_ban', body.result.phien_ban);", "}"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"ma_hoc_ky\": {{ma_hoc_ky}},\n  \"ten\": \"UC12 - Nhập điểm TX\",\n  \"ngay_bat_dau\": \"2026-12-10\",\n  \"ngay_ket_thuc\": \"2026-12-20\",\n  \"cho_phep_nhap_sau_han\": false,\n  \"danh_sach_cot_diem\": [{{ma_cot_diem_1}}, {{ma_cot_diem_2}}]\n}" },
+        "url": "{{base_url}}/dot-nhap-diem"
+      }
+    },
+    {
+      "name": "Danh sách đợt",
+      "request": { "method": "GET", "url": "{{base_url}}/dot-nhap-diem?trang=0&kich_thuoc=10" }
+    },
+    {
+      "name": "Chi tiết đợt",
+      "request": { "method": "GET", "url": "{{base_url}}/dot-nhap-diem/{{ma_dot_nhap_diem}}" }
+    },
+    {
+      "name": "Cập nhật đợt",
+      "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.result) pm.collectionVariables.set('phien_ban', body.result.phien_ban);"] } }],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"phien_ban\": {{phien_ban}},\n  \"ngay_ket_thuc\": \"2026-12-25\",\n  \"danh_sach_cot_diem\": [{{ma_cot_diem_1}}, {{ma_cot_diem_2}}]\n}" },
+        "url": "{{base_url}}/dot-nhap-diem/{{ma_dot_nhap_diem}}"
+      }
+    },
+    {
+      "name": "Khóa đợt",
+      "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.result) pm.collectionVariables.set('phien_ban', body.result.phien_ban);"] } }],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"phien_ban\": {{phien_ban}},\n  \"dang_khoa\": true,\n  \"ly_do\": \"Đã hoàn thành nhập điểm\"\n}" },
+        "url": "{{base_url}}/dot-nhap-diem/{{ma_dot_nhap_diem}}/khoa"
+      }
+    },
+    {
+      "name": "Mở khóa đợt",
+      "event": [{ "listen": "test", "script": { "exec": ["const body = pm.response.json();", "if (body.result) pm.collectionVariables.set('phien_ban', body.result.phien_ban);"] } }],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"phien_ban\": {{phien_ban}},\n  \"dang_khoa\": false,\n  \"ly_do\": \"Bổ sung điểm còn thiếu\"\n}" },
+        "url": "{{base_url}}/dot-nhap-diem/{{ma_dot_nhap_diem}}/khoa"
+      }
+    }
+  ]
+}
