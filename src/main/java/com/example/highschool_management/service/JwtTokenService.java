@@ -88,7 +88,7 @@ public class JwtTokenService {
         if(!(verifiedJWT && expriTime.after(new Date()))){
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
-        if(!invalidatedTokenDao.existsbyId(signedJWT.getJWTClaimsSet().getJWTID())){
+        if(invalidatedTokenDao.existsbyId(signedJWT.getJWTClaimsSet().getJWTID())){
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
 
