@@ -2,6 +2,7 @@ package com.example.highschool_management.model;
 
 import lombok.Getter;
 import lombok.Setter;
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -19,5 +20,7 @@ public class HoSoHocSinhTheoNam {
     private String tham_chieu_ho_so_nguon;
 
     private String trang_thai;
+
+    private BigDecimal diem_tuyen_sinh;
 
 }

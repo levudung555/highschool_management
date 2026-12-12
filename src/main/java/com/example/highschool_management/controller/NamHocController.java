@@ -7,6 +7,7 @@ import com.example.highschool_management.dto.response.TrangKetQua;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.NamHocService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,6 +28,15 @@ public class NamHocController {
     private final NamHocService namHocService;
     private final HocKyService hocKyService;
     private final LopHocService lopHocService;
+
+    public record SuaSiSoRequest(@Positive int siSoToiDa, @Positive int version) {}
+
+    @PatchMapping("/{id}/classes/{classId}/capacity")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void suaSiSo(@PathVariable("id") int id, @PathVariable("classId") int classId,
+                        @Valid @RequestBody SuaSiSoRequest request) {
+        lopHocService.suaSiSo(id, classId, request.siSoToiDa(), request.version());
+    }
 
     public NamHocController(NamHocService namHocService, HocKyService hocKyService, LopHocService lopHocService) {
         this.namHocService = namHocService;

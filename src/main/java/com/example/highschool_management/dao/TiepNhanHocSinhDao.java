@@ -4,6 +4,7 @@ import com.example.highschool_management.dto.response.HocSinhChuaPhanLopResponse
 import com.example.highschool_management.dto.response.HocSinhTraCuuResponse;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,7 +13,8 @@ public interface TiepNhanHocSinhDao {
     record HoSoNam(
             long maHoSoTheoNam,
             String nguonTiepNhan,
-            String thamChieuHoSoNguon
+            String thamChieuHoSoNguon,
+            BigDecimal diemTuyenSinh
     ) {}
 
     Optional<Long> timMaTaiKhoanGiaoVu(String tenDangNhap);
@@ -32,7 +34,7 @@ public interface TiepNhanHocSinhDao {
     Optional<HoSoNam> timHoSoNamDeTiepNhan(long maHocSinh, long maNamHoc);
 
     long themHoSoNam(
-            long maHocSinh, long maNamHoc, String thamChieuHoSoNguon
+            long maHocSinh, long maNamHoc, String thamChieuHoSoNguon, BigDecimal diem
     );
 
     void ghiNhatKyTiepNhan(

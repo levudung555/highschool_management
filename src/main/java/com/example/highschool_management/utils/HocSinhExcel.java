@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,8 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class HocSinhExcel {
-    private static final List<String> COT = List.of("maNghiepVu", "hoTen", "ngaySinh", "thamChieuHoSoNguon");
+    private static final List<String> COT = List.of(
+            "maNghiepVu", "hoTen", "ngaySinh", "thamChieuHoSoNguon", "diemTuyenSinh");
     private final Validator validator;
 
     public record DongExcel(int soDong, String maNghiepVu, TiepNhanHocSinhRequest request, String loi) {}
@@ -64,10 +66,11 @@ public class HocSinhExcel {
             Sheet sheet = workbook.getSheetAt(0);
             Row header = sheet.getRow(0);
             var formatter = new DataFormatter(Locale.ROOT);
-            if (header == null || header.getLastCellNum() != COT.size()) {
-                throw loiFile("Cần đúng bốn cột theo file mẫu");
+            // Mẫu UC03 cũ có 4 cột. Cột điểm mới luôn nằm cuối.
+            if (header == null || (header.getLastCellNum() != 4 && header.getLastCellNum() != COT.size())) {
+                throw loiFile("Dùng mẫu 4 cột cũ hoặc 5 cột có điểm tuyển sinh");
             }
-            for (int i = 0; i < COT.size(); i++) {
+            for (int i = 0; i < header.getLastCellNum(); i++) {
                 if (!COT.get(i).equals(formatter.formatCellValue(header.getCell(i)).strip())) {
                     throw loiFile("Cột " + (i + 1) + " phải là " + COT.get(i));
                 }
@@ -109,8 +112,9 @@ public class HocSinhExcel {
             if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
                 return new DongExcel(soDong, null, null, "Ô " + cell.getAddress() + " chứa công thức hoặc lỗi");
             }
-            if (cell.getColumnIndex() >= COT.size() && cell.getCellType() != CellType.BLANK) {
-                return new DongExcel(soDong, null, null, "Dữ liệu nằm ngoài bốn cột mẫu");
+            if (cell.getColumnIndex() >= row.getSheet().getRow(0).getLastCellNum()
+                    && cell.getCellType() != CellType.BLANK) {
+                return new DongExcel(soDong, null, null, "Dữ liệu nằm ngoài tiêu đề mẫu");
             }
         }
         String ma = formatter.formatCellValue(row.getCell(0)).strip();
@@ -125,7 +129,19 @@ public class HocSinhExcel {
         if (ngaySinh != null && (ngaySinh.getYear() < 1000 || ngaySinh.getYear() > 9999)) {
             return new DongExcel(soDong, ma, null, "Ngày sinh ngoài phạm vi lưu trữ");
         }
-        var request = new TiepNhanHocSinhRequest(ma, ten, ngaySinh, nguon.isEmpty() ? null : nguon);
+        BigDecimal diem = null;
+        Cell cotDiem = row.getCell(4);
+        String giaTri = formatter.formatCellValue(cotDiem).strip();
+        try {
+            if (cotDiem != null && cotDiem.getCellType() == CellType.NUMERIC) {
+                diem = BigDecimal.valueOf(cotDiem.getNumericCellValue());
+            } else if (!giaTri.isEmpty()) {
+                diem = new BigDecimal(giaTri.replace(',', '.'));
+            }
+        } catch (NumberFormatException ex) {
+            return new DongExcel(soDong, ma, null, "Điểm tuyển sinh phải là số");
+        }
+        var request = new TiepNhanHocSinhRequest(ma, ten, ngaySinh, nguon.isEmpty() ? null : nguon, diem);
         String loi = validator.validate(request).stream()
                 .map(v -> v.getMessage()).sorted().collect(Collectors.joining(", "));
         return new DongExcel(soDong, ma, request, loi.isEmpty() ? null : loi);

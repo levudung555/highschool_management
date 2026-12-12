@@ -16,4 +16,6 @@ public class LopHoc {
 
     private Integer khoi_lop;
 
+    private Integer si_so_toi_da;
+
 }

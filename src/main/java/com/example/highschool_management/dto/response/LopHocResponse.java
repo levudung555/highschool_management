@@ -5,5 +5,6 @@ public record LopHocResponse(
         int yearId,
         String name,
         int grade,
-        int version
+        int version,
+        int siSoToiDa
 ) {}

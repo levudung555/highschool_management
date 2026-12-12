@@ -12,5 +12,8 @@ public record TaoLopHocRequest(
         @NotNull(message = "Vui lòng chọn khối lớp")
         @Min(value = 10, message = "Khối lớp phải từ 10 đến 12")
         @Max(value = 12, message = "Khối lớp phải từ 10 đến 12")
-        Integer grade
+        Integer grade,
+
+        @Min(value = 1, message = "Sĩ số tối đa phải lớn hơn 0")
+        Integer siSoToiDa
 ) {}
