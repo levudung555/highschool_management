@@ -12,4 +12,6 @@ public interface LopHocDao {
     long demTheoNam(int maNamHoc, Integer khoi, String tuKhoa);
 
     int them(LopHoc lopHoc);
+
+    int suaSiSo(int id, int siSo, int version);
 }

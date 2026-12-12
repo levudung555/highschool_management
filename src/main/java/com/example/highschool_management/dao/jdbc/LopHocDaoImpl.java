@@ -22,12 +22,20 @@ public class LopHocDaoImpl implements LopHocDao {
             AND (? IS NULL OR khoi_lop = ?)
             AND LOCATE(?, ten) > 0
             """;
+
+    @Override
+    public int suaSiSo(int id, int siSo, int version) {
+        return jdbcTemplate.update("""
+                UPDATE lop_hoc SET si_so_toi_da = ?, phien_ban = phien_ban + 1
+                WHERE ma_dinh_danh = ? AND phien_ban = ?
+                """, siSo, id, version);
+    }
     @Override
     public List<LopHoc> layTheoNam(
             int maNamHoc, Integer khoi, String tuKhoa, int kichThuoc, long viTriBatDau
     ){
         String sql = """
-            SELECT ma_dinh_danh, phien_ban, ma_nam_hoc, ten, khoi_lop
+            SELECT ma_dinh_danh, phien_ban, ma_nam_hoc, ten, khoi_lop, si_so_toi_da
             """ + DIEU_KIEN_LOC + """
             ORDER BY khoi_lop, ten, ma_dinh_danh
             LIMIT ? OFFSET ?
@@ -39,6 +47,7 @@ public class LopHocDaoImpl implements LopHocDao {
             lop.setMa_nam_hoc(rs.getInt("ma_nam_hoc"));
             lop.setTen(rs.getString("ten"));
             lop.setKhoi_lop(rs.getInt("khoi_lop"));
+            lop.setSi_so_toi_da(rs.getInt("si_so_toi_da"));
             return lop;
         }, maNamHoc, khoi, khoi, tuKhoa, kichThuoc, viTriBatDau);
     }
@@ -50,8 +59,8 @@ public class LopHocDaoImpl implements LopHocDao {
     @Override
     public int them(LopHoc lopHoc){
         String sql = """
-                INSERT INTO lop_hoc (ma_nam_hoc, ten, khoi_lop)
-                VALUES (?, ?, ?)
+                INSERT INTO lop_hoc (ma_nam_hoc, ten, khoi_lop, si_so_toi_da)
+                VALUES (?, ?, ?, ?)
                 """;
         var khoaTuSinh = new GeneratedKeyHolder();
 
@@ -60,6 +69,7 @@ public class LopHocDaoImpl implements LopHocDao {
             lenh.setInt(1, lopHoc.getMa_nam_hoc());
             lenh.setString(2, lopHoc.getTen());
             lenh.setInt(3, lopHoc.getKhoi_lop());
+            lenh.setInt(4, lopHoc.getSi_so_toi_da());
             return lenh;
         }, khoaTuSinh);
 

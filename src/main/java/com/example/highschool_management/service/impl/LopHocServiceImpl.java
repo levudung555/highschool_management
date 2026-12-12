@@ -2,6 +2,8 @@ package com.example.highschool_management.service.impl;
 
 import com.example.highschool_management.dao.HocKyDao;
 import com.example.highschool_management.dao.LopHocDao;
+import com.example.highschool_management.dao.PhanLopDao;
+import java.util.List;
 import com.example.highschool_management.dto.request.TaoLopHocRequest;
 import com.example.highschool_management.dto.response.KetQuaTao;
 import com.example.highschool_management.dto.response.LopHocResponse;
@@ -16,12 +18,35 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LopHocServiceImpl implements LopHocService {
-    private LopHocDao lopHocDao;
-    private HocKyDao hocKyDao;
+    private final LopHocDao lopHocDao;
+    private final HocKyDao hocKyDao;
+    private final PhanLopDao phanLopDao;
 
-    public LopHocServiceImpl(LopHocDao lopHocDao, HocKyDao hocKyDao) {
+    public LopHocServiceImpl(LopHocDao lopHocDao, HocKyDao hocKyDao, PhanLopDao phanLopDao) {
         this.lopHocDao = lopHocDao;
         this.hocKyDao = hocKyDao;
+        this.phanLopDao = phanLopDao;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public void suaSiSo(int maNamHoc, int maLop, int siSo, int version) {
+        var nam = hocKyDao.timKhoangNgayNamHoc(maNamHoc, true)
+                .orElseThrow(() -> new LoiNamHoc(404, "YEAR_NOT_FOUND", "yearId", "Không tìm thấy năm học"));
+        long id = maLop;
+        var ids = List.of(id);
+        var lop = phanLopDao.lop(ids, true).get(id);
+        if (lop == null || lop.nam() != maNamHoc) {
+            throw new LoiNamHoc(404, "CLASS_NOT_FOUND", "classId", "Không tìm thấy lớp trong năm học");
+        }
+        int daXep = phanLopDao.siSoCaoNhat(ids, nam.batDau(), nam.ketThuc()).getOrDefault(id, 0);
+        if (siSo < daXep) {
+            throw new LoiNamHoc(409, "CAPACITY_TOO_SMALL", "siSoToiDa", "Sĩ số đã xếp lên đến " + daXep);
+        }
+        if (lopHocDao.suaSiSo(maLop, siSo, version) == 0) {
+            throw new LoiNamHoc(409, "STALE_VERSION", "version", "Tải lại thông tin lớp trước khi sửa");
+        }
     }
 
     @Override
@@ -49,7 +74,8 @@ public class LopHocServiceImpl implements LopHocService {
                         lop.getMa_nam_hoc(),
                         lop.getTen(),
                         lop.getKhoi_lop(),
-                        lop.getPhien_ban()
+                        lop.getPhien_ban(),
+                        lop.getSi_so_toi_da()
                 ))
                 .toList();
         long total = lopHocDao.demTheoNam(maNamHoc, khoi, tenCanTim);
@@ -65,6 +91,7 @@ public class LopHocServiceImpl implements LopHocService {
         lopHoc.setMa_nam_hoc(maNamHoc);
         lopHoc.setTen(request.name().strip());
         lopHoc.setKhoi_lop(request.grade());
+        lopHoc.setSi_so_toi_da(request.siSoToiDa() == null ? 45 : request.siSoToiDa());
         try {
             int maLop = lopHocDao.them(lopHoc);
             return new KetQuaTao(maLop, 1);

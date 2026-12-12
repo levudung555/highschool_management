@@ -10,6 +10,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Statement;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -104,7 +105,7 @@ public class TiepNhanHocSinhDaoImpl implements TiepNhanHocSinhDao {
     @Override
     public Optional<HoSoNam> timHoSoNamDeTiepNhan(long maHocSinh, long maNamHoc){
         String sql = """
-                SELECT ma_dinh_danh, nguon_tiep_nhan, tham_chieu_ho_so_nguon
+                SELECT ma_dinh_danh, nguon_tiep_nhan, tham_chieu_ho_so_nguon, diem_tuyen_sinh
                 FROM ho_so_hoc_sinh_theo_nam
                 WHERE ma_hoc_sinh = ? AND ma_nam_hoc = ?
                 FOR UPDATE
@@ -112,22 +113,24 @@ public class TiepNhanHocSinhDaoImpl implements TiepNhanHocSinhDao {
         return jdbcTemplate.query(sql, (rs, rowNum) -> new HoSoNam(
                 rs.getLong("ma_dinh_danh"),
                 rs.getString("nguon_tiep_nhan"),
-                rs.getString("tham_chieu_ho_so_nguon")
+                rs.getString("tham_chieu_ho_so_nguon"),
+                rs.getBigDecimal("diem_tuyen_sinh")
 
         ), maHocSinh, maNamHoc).stream().findFirst();
     }
     @Override
-    public long themHoSoNam(long maHocSinh, long maNamHoc, String thamChieuHoSoNguon){
+    public long themHoSoNam(long maHocSinh, long maNamHoc, String thamChieuHoSoNguon, BigDecimal diem){
         String sql = """
                 INSERT INTO ho_so_hoc_sinh_theo_nam(
-                ma_hoc_sinh, ma_nam_hoc, nguon_tiep_nhan, tham_chieu_ho_so_nguon, trang_thai)
-                VALUES (?, ?, 'INTAKE', ?, 'ACTIVE')""";
+                ma_hoc_sinh, ma_nam_hoc, nguon_tiep_nhan, tham_chieu_ho_so_nguon, trang_thai, diem_tuyen_sinh)
+                VALUES (?, ?, 'INTAKE', ?, 'ACTIVE', ?)""";
         var keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
             var ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, maHocSinh);
             ps.setLong(2, maNamHoc);
             ps.setString(3, thamChieuHoSoNguon);
+            ps.setBigDecimal(4, diem);
             return ps;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -171,7 +174,7 @@ public class TiepNhanHocSinhDaoImpl implements TiepNhanHocSinhDao {
                        hs.ma_nghiep_vu,
                        hs.ho_ten,
                        hs.ngay_sinh,
-                       hsn.tham_chieu_ho_so_nguon
+                       hsn.tham_chieu_ho_so_nguon, hsn.diem_tuyen_sinh, hsn.phien_ban
                 FROM ho_so_hoc_sinh_theo_nam hsn
                 JOIN hoc_sinh hs ON hs.ma_dinh_danh = hsn.ma_hoc_sinh
                 WHERE hsn.ma_nam_hoc = ? AND hsn.nguon_tiep_nhan = 'INTAKE' AND hsn.trang_thai = 'ACTIVE'
@@ -180,7 +183,7 @@ public class TiepNhanHocSinhDaoImpl implements TiepNhanHocSinhDao {
                     FROM lich_su_xep_lop ls
                     WHERE ls.ma_ho_so_hoc_sinh_theo_nam = hsn.ma_dinh_danh
                     )
-                ORDER BY hs.ho_ten, hs.ma_dinh_danh
+                ORDER BY hsn.diem_tuyen_sinh DESC, hs.ho_ten, hs.ma_dinh_danh
                 """;
         return jdbcTemplate.query(sql, (rs, rowNum) -> new HocSinhChuaPhanLopResponse(
                 rs.getLong("ma_ho_so_theo_nam"),
@@ -188,7 +191,9 @@ public class TiepNhanHocSinhDaoImpl implements TiepNhanHocSinhDao {
                 rs.getString("ma_nghiep_vu"),
                 rs.getString("ho_ten"),
                 rs.getObject("ngay_sinh", LocalDate.class),
-                rs.getString("tham_chieu_ho_so_nguon")
+                rs.getString("tham_chieu_ho_so_nguon"),
+                rs.getBigDecimal("diem_tuyen_sinh"),
+                rs.getInt("phien_ban")
         ), maNamHoc);
     }
 

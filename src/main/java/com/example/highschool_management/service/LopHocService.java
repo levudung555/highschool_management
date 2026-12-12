@@ -12,4 +12,6 @@ public interface LopHocService {
     );
 
     KetQuaTao tao(int maNamHoc, TaoLopHocRequest request);
+
+    void suaSiSo(int maNamHoc, int maLop, int siSo, int version);
 }

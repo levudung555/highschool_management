@@ -17,6 +17,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Map;
+import java.math.BigDecimal;
 import java.util.function.Supplier;
 
 @Service
@@ -39,6 +41,10 @@ public class TiepNhanHangLoatServiceImpl implements TiepNhanHangLoatService {
     ) {
         kiemTraDieuKien(maNamHoc, tenDangNhap);
         var daChon = new HashSet<Long>();
+        Map<Long, BigDecimal> diem = request.diemTheoId() == null ? Map.of() : request.diemTheoId();
+        if (!new HashSet<>(request.danhSachMaHocSinh()).containsAll(diem.keySet())) {
+            throw new LoiNamHoc(422, "UNKNOWN_STUDENT", "diemTheoId", "Có điểm của học sinh chưa chọn");
+        }
         var ketQua = new ArrayList<ChiTiet>();
         for (Long id : request.danhSachMaHocSinh()) {
             int dong = ketQua.size() + 1;
@@ -46,7 +52,8 @@ public class TiepNhanHangLoatServiceImpl implements TiepNhanHangLoatService {
                 ketQua.add(new ChiTiet(dong, id, null, TrangThai.ERROR, "ID bị lặp trong danh sách"));
                 continue;
             }
-            ketQua.add(xuLyDong(dong, id, null, () -> tiepNhan.tiepNhanTheoId(maNamHoc, id, tenDangNhap)));
+            ketQua.add(xuLyDong(dong, id, null,
+                    () -> tiepNhan.tiepNhanTheoId(maNamHoc, id, diem.get(id), tenDangNhap)));
         }
         return KetQuaTiepNhanHangLoat.tongHop(ketQua);
     }

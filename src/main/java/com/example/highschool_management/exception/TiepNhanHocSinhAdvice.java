@@ -1,6 +1,8 @@
 package com.example.highschool_management.exception;
 
 import com.example.highschool_management.controller.TiepNhanHocSinhController;
+import com.example.highschool_management.controller.PhanLopController;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -15,10 +17,21 @@ import java.util.List;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = TiepNhanHocSinhController.class)
+@RestControllerAdvice(assignableTypes = {TiepNhanHocSinhController.class, PhanLopController.class})
 public class TiepNhanHocSinhAdvice {
     public record Issue(String field, String message) {}
-    public record Loi(String code, String message, List<Issue> issues) {}
+    public record Loi(String code, String message, List<?> issues) {}
+
+    @ExceptionHandler(LoiPhanLop.class)
+    public ResponseEntity<Loi> loiPhanLop(LoiPhanLop ex) {
+        return ResponseEntity.status(422).body(new Loi("INVALID_PLACEMENT", ex.getMessage(), ex.getIssues()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Loi> saiKieu(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(new Loi("INVALID_BODY",
+                "Kiểm tra kiểu dữ liệu và ngày theo định dạng yyyy-MM-dd", List.of()));
+    }
 
     @ExceptionHandler(LoiNamHoc.class)
     public ResponseEntity<Loi> loiNghiepVu(LoiNamHoc ex) {
@@ -36,12 +49,12 @@ public class TiepNhanHocSinhAdvice {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Loi> thieuQuyen(AccessDeniedException ex) {
         return ResponseEntity.status(403).body(
-                new Loi("FORBIDDEN", "Chỉ giáo vụ được tiếp nhận học sinh", List.of()));
+                new Loi("FORBIDDEN", "Chức năng này dành cho giáo vụ", List.of()));
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<Loi> loiDatabase(DataAccessException ex) {
-        log.error("Lỗi truy cập dữ liệu UC03", ex);
+        log.error("Lỗi truy cập dữ liệu tiếp nhận hoặc phân lớp", ex);
         return ResponseEntity.internalServerError().body(new Loi(
                 "DATABASE_ERROR", "Lỗi dữ liệu. Kiểm tra các hồ sơ đã lưu trước khi thử lại.", List.of()));
     }

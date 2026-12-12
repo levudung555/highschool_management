@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.math.BigDecimal;
 
 @Service
 @RequiredArgsConstructor
@@ -38,13 +39,13 @@ public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
 
     @Override
     @Transactional
-    public TiepNhanHocSinhResponse tiepNhanTheoId(long maNamHoc, long maHocSinh, String tenDangNhap) {
+    public TiepNhanHocSinhResponse tiepNhanTheoId(long maNamHoc, long maHocSinh, BigDecimal diem, String tenDangNhap) {
         long maTaiKhoan = layMaGiaoVu(tenDangNhap);
         kiemTraNamHoc(maNamHoc);
         var hs = tiepNhanHocSinhDao.khoaHocSinhTheoId(maHocSinh)
                 .orElseThrow(() -> new LoiNamHoc(404, "STUDENT_NOT_FOUND", "maHocSinh",
                         "Không tìm thấy học sinh có ID " + maHocSinh));
-        return luuHoSoNam(maNamHoc, hs, null, maTaiKhoan);
+        return luuHoSoNam(maNamHoc, hs, null, diem, maTaiKhoan);
     }
     @Override
     @Transactional
@@ -69,11 +70,11 @@ public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
                     "Mã học sinh đã tồn tại với ngày sinh khác. Vui lòng đối chiếu hồ sơ."
             );
         }
-        return luuHoSoNam(maNamHoc, hocSinh, thamChieu, maTaiKhoan);
+        return luuHoSoNam(maNamHoc, hocSinh, thamChieu, request.diemTuyenSinh(), maTaiKhoan);
     }
 
     private TiepNhanHocSinhResponse luuHoSoNam(
-            long maNamHoc, HocSinhTraCuuResponse hocSinh, String thamChieu, long maTaiKhoan
+            long maNamHoc, HocSinhTraCuuResponse hocSinh, String thamChieu, BigDecimal diem, long maTaiKhoan
     ) {
         long maHocSinh = hocSinh.maDinhDanh();
         var hoSoHienCo = tiepNhanHocSinhDao.timHoSoNamDeTiepNhan(maHocSinh, maNamHoc);
@@ -98,9 +99,13 @@ public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
                         "Học sinh đã được tiếp nhận với hồ sơ nguồn khác."
                 );
             }
+            if (diem != null && (cu.diemTuyenSinh() == null || diem.compareTo(cu.diemTuyenSinh()) != 0)) {
+                throw new LoiNamHoc(409, "SCORE_CONFLICT", "diemTuyenSinh",
+                        "Hồ sơ đã có. Hãy cập nhật điểm ở danh sách chờ phân lớp.");
+            }
             return new TiepNhanHocSinhResponse(cu.maHoSoTheoNam(), maHocSinh, maNamHoc, false, hocSinh.maNghiepVu());
         }
-        long maHoSo = tiepNhanHocSinhDao.themHoSoNam(maHocSinh, maNamHoc, thamChieu);
+        long maHoSo = tiepNhanHocSinhDao.themHoSoNam(maHocSinh, maNamHoc, thamChieu, diem);
         tiepNhanHocSinhDao.ghiNhatKyTiepNhan(maTaiKhoan, maHoSo, maHocSinh, maNamHoc);
         return new TiepNhanHocSinhResponse(maHoSo, maHocSinh, maNamHoc, true, hocSinh.maNghiepVu());
     }
