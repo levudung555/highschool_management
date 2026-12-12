@@ -1,0 +1,12 @@
+package com.example.highschool_management.dto.response;
+
+import java.time.LocalDate;
+
+public record HocSinhChuaPhanLopResponse(
+        long maHoSoTheoNam,
+        long maHocSinh,
+        String maNghiepVu,
+        String hoTen,
+        LocalDate ngaySinh,
+        String thamChieuHoSoNguon
+) {}
