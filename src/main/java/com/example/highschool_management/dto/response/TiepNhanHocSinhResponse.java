@@ -4,5 +4,6 @@ public record TiepNhanHocSinhResponse(
         long maHoSoTheoNam,
         long maHocSinh,
         long maNamHoc,
-        boolean moiTiepNhan
+        boolean moiTiepNhan,
+        String maNghiepVu
 ) {}
