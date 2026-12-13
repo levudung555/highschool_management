@@ -19,4 +19,5 @@ public class HoSoHocSinhTheoNam {
     private String tham_chieu_ho_so_nguon;
 
     private String trang_thai;
+
 }
