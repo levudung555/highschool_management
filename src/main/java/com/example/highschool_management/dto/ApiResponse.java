@@ -8,9 +8,9 @@ import lombok.Data;
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiResponse<T> {
-    @Builder.Default
-    int code=1000;
+    @Builder.Default int code = 1000;
     String message;
+
     @com.fasterxml.jackson.annotation.JsonProperty("result")
     T result;
 }

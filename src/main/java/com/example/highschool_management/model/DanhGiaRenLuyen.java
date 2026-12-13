@@ -17,5 +17,4 @@ public class DanhGiaRenLuyen {
     private String muc_ren_luyen;
 
     private String nhan_xet;
-
 }

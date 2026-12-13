@@ -13,5 +13,4 @@ public class PhanCongGiangDay {
     private Integer ma_mon_lop_hoc_ky;
 
     private Integer ma_can_bo;
-
 }

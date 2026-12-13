@@ -7,8 +7,9 @@ import com.example.highschool_management.dto.request.LogoutRequest;
 import com.example.highschool_management.dto.request.RefreshRequest;
 import com.example.highschool_management.dto.response.AuthenticationResponse;
 import com.example.highschool_management.dto.response.IntrospectResponse;
-import com.example.highschool_management.service.Impl.AuthenticationServiceImpl;
+import com.example.highschool_management.service.AuthenticationService;
 import com.nimbusds.jose.JOSEException;
+import java.text.ParseException;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -17,14 +18,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.text.ParseException;
-
 @RestController
 @RequestMapping("/auth")
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
 public class AuthenticationController {
-    private final AuthenticationServiceImpl authenticationService;
+    private final AuthenticationService authenticationService;
 
     @PostMapping("/token")
     ApiResponse<AuthenticationResponse> token(

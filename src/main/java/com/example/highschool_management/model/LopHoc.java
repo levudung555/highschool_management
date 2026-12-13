@@ -15,5 +15,4 @@ public class LopHoc {
     private String ten;
 
     private Integer khoi_lop;
-
 }

@@ -21,5 +21,4 @@ public class NhatKyThayDoi {
     private String thao_tac;
 
     private String noi_dung_thay_doi;
-
 }

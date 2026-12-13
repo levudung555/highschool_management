@@ -7,12 +7,15 @@ import com.example.highschool_management.dto.request.RefreshRequest;
 import com.example.highschool_management.dto.response.AuthenticationResponse;
 import com.example.highschool_management.dto.response.IntrospectResponse;
 import com.nimbusds.jose.JOSEException;
-
 import java.text.ParseException;
 
 public interface AuthenticationService {
     AuthenticationResponse authentication(AuthenticationRequest request);
-    AuthenticationResponse refreshToken(RefreshRequest request)throws JOSEException, ParseException;
+
+    AuthenticationResponse refreshToken(RefreshRequest request)
+            throws JOSEException, ParseException;
+
     IntrospectResponse introspect(IntrospectRequest request);
-    void logout (LogoutRequest request);
+
+    void logout(LogoutRequest request);
 }

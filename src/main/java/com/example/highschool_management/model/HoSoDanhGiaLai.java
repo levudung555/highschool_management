@@ -21,5 +21,4 @@ public class HoSoDanhGiaLai {
     private String can_cu;
 
     private Integer ma_tai_khoan_nguoi_duyet;
-
 }

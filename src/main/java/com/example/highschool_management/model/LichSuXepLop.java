@@ -1,8 +1,8 @@
 package com.example.highschool_management.model;
 
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
-import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -20,5 +20,4 @@ public class LichSuXepLop {
     private LocalDate ngay_ket_thuc;
 
     private String ly_do;
-
 }

@@ -1,4 +1,4 @@
-package com.example.highschool_management.service.Impl;
+package com.example.highschool_management.service.impl;
 
 import com.example.highschool_management.dao.TaiKhoanDao;
 import com.example.highschool_management.dto.request.AuthenticationRequest;
@@ -11,7 +11,9 @@ import com.example.highschool_management.exception.AppException;
 import com.example.highschool_management.exception.ErrorCode;
 import com.example.highschool_management.model.TaiKhoan;
 import com.example.highschool_management.service.AuthenticationService;
+import com.example.highschool_management.service.JwtTokenService;
 import com.nimbusds.jose.JOSEException;
+import java.text.ParseException;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
@@ -20,10 +22,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.text.ParseException;
-
 @Service
-@FieldDefaults(level = lombok.AccessLevel.PRIVATE,  makeFinal = true)
+@FieldDefaults(level = lombok.AccessLevel.PRIVATE, makeFinal = true)
 @RequiredArgsConstructor
 @Slf4j
 public class AuthenticationServiceImpl implements AuthenticationService {
@@ -37,56 +37,52 @@ public class AuthenticationServiceImpl implements AuthenticationService {
 
     TaiKhoanDao taiKhoanDao;
     PasswordEncoder passwordEncoder;
-    JwtTokenServiceImpl jwtTokenService;
-
-
+    JwtTokenService jwtTokenService;
 
     @Override
-    public AuthenticationResponse authentication(AuthenticationRequest request){
-        TaiKhoan tk = taiKhoanDao.findByTenDangNhap(request.tenDangNhap()).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+    public AuthenticationResponse authentication(AuthenticationRequest request) {
+        TaiKhoan tk =
+                taiKhoanDao
+                        .findByTenDangNhap(request.tenDangNhap())
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         boolean match = passwordEncoder.matches(request.matKhau(), tk.getMatKhauDaBam());
-        if(!match)throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
-        var token =jwtTokenService.generateToken(tk, VALID_DURATION);
-        return AuthenticationResponse.builder()
-                .token(token)
-                .authenticated(true)
-                .build();
+        if (!match) throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
+        var token = jwtTokenService.generateToken(tk, VALID_DURATION);
+        return AuthenticationResponse.builder().token(token).authenticated(true).build();
     }
 
     @Override
-    public AuthenticationResponse refreshToken(RefreshRequest request) throws ParseException, JOSEException {
-         var signToken = jwtTokenService.verifierToken(request.token(),true);
-         jwtTokenService.revokeToken(request.token());
-         var tenDangNhap= taiKhoanDao.findByTenDangNhap(signToken.getJWTClaimsSet().getSubject()).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
-         var token = jwtTokenService.generateToken(tenDangNhap,REFRESHABLE_DURATION);
-        return AuthenticationResponse.builder()
-                .token(token)
-                .authenticated(true)
-                .build();
+    public AuthenticationResponse refreshToken(RefreshRequest request)
+            throws ParseException, JOSEException {
+        var signToken = jwtTokenService.verifierToken(request.token(), true);
+        jwtTokenService.revokeToken(request.token());
+        var tenDangNhap =
+                taiKhoanDao
+                        .findByTenDangNhap(signToken.getJWTClaimsSet().getSubject())
+                        .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        var token = jwtTokenService.generateToken(tenDangNhap, REFRESHABLE_DURATION);
+        return AuthenticationResponse.builder().token(token).authenticated(true).build();
     }
 
     @Override
-    public IntrospectResponse introspect(IntrospectRequest request)  {
+    public IntrospectResponse introspect(IntrospectRequest request) {
         var token = request.token();
-        boolean isValid=true;
-        try{
+        boolean isValid = true;
+        try {
             jwtTokenService.verifierToken(token, false);
         } catch (ParseException | JOSEException e) {
             isValid = false;
         }
-        return IntrospectResponse.builder()
-                .valid(isValid)
-                .build();
+        return IntrospectResponse.builder().valid(isValid).build();
     }
 
     @Override
-    public void logout (LogoutRequest request) {
+    public void logout(LogoutRequest request) {
         try {
             jwtTokenService.revokeToken(request.token());
-        }catch (AppException e){
+        } catch (AppException e) {
             log.error(e.getMessage());
-        }
-        catch (ParseException | JOSEException ex) {
+        } catch (ParseException | JOSEException ex) {
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
     }

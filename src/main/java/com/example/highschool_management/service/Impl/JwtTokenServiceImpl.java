@@ -1,4 +1,4 @@
-package com.example.highschool_management.service.Impl;
+package com.example.highschool_management.service.impl;
 
 import com.example.highschool_management.dao.InvalidatedTokenDao;
 import com.example.highschool_management.exception.AppException;
@@ -11,18 +11,17 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jose.crypto.MACVerifier;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import java.text.ParseException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.experimental.NonFinal;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
-import java.text.ParseException;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Date;
-import java.util.UUID;
 
 @Service
 @FieldDefaults(level = lombok.AccessLevel.PRIVATE, makeFinal = true)
@@ -48,47 +47,61 @@ public class JwtTokenServiceImpl implements JwtTokenService {
     InvalidatedTokenDao invalidatedTokenDao;
 
     @Override
-    public String generateToken(TaiKhoan tk , Long duration) {
-        if(tk.getVaiTro()==null || tk.getVaiTro().isBlank()){
+    public String generateToken(TaiKhoan tk, Long duration) {
+        if (tk.getVaiTro() == null || tk.getVaiTro().isBlank()) {
             throw new IllegalArgumentException("Tài Khoản chưa được phân quyền");
         }
         JWSHeader header = new JWSHeader(JWSAlgorithm.HS512);
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .subject(tk.getTenDangNhap())
-                .issuer(ISSUER)
-                .issueTime(new Date())
-                .expirationTime(new Date(Instant.now().plus(duration, ChronoUnit.SECONDS).toEpochMilli()))
-                .jwtID(UUID.randomUUID().toString())
-                .claim("scope","ROLE_"+tk.getVaiTro())
-                .build();
+        JWTClaimsSet claims =
+                new JWTClaimsSet.Builder()
+                        .subject(tk.getTenDangNhap())
+                        .issuer(ISSUER)
+                        .issueTime(new Date())
+                        .expirationTime(
+                                new Date(
+                                        Instant.now()
+                                                .plus(duration, ChronoUnit.SECONDS)
+                                                .toEpochMilli()))
+                        .jwtID(UUID.randomUUID().toString())
+                        .claim("scope", "ROLE_" + tk.getVaiTro())
+                        .build();
         Payload payload = new Payload(claims.toJSONObject());
         JWSObject jwsObject = new JWSObject(header, payload);
-        try{
+        try {
             jwsObject.sign(new MACSigner(SIGNER_KEY.getBytes()));
             return jwsObject.serialize();
-        }catch (Exception e){
+        } catch (Exception e) {
             log.error("Không thể kí JWT");
-            throw new RuntimeException("Đã xảy ra lỗi khi ký JWT",e);
+            throw new RuntimeException("Đã xảy ra lỗi khi ký JWT", e);
         }
     }
 
     @Override
-    public SignedJWT verifierToken(String token,boolean isRefresh) throws JOSEException, ParseException {
+    public SignedJWT verifierToken(String token, boolean isRefresh)
+            throws JOSEException, ParseException {
         JWSVerifier verifier = new MACVerifier(SIGNER_KEY);
         SignedJWT signedJWT = SignedJWT.parse(token);
-        if(!JWSAlgorithm.HS512.equals(signedJWT.getHeader().getAlgorithm())){
+        if (!JWSAlgorithm.HS512.equals(signedJWT.getHeader().getAlgorithm())) {
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
-        if(!ISSUER.equals(signedJWT.getJWTClaimsSet().getIssuer())){
+        if (!ISSUER.equals(signedJWT.getJWTClaimsSet().getIssuer())) {
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
         var verifiedJWT = signedJWT.verify(verifier);
-        Date expriTime = (isRefresh) ? new Date(signedJWT.getJWTClaimsSet().getExpirationTime().toInstant().plus(REFRESHABLE_DURATION,ChronoUnit.SECONDS).toEpochMilli())
-                : signedJWT.getJWTClaimsSet().getExpirationTime();
-        if(!(verifiedJWT && expriTime.after(new Date()))){
+        Date expriTime =
+                (isRefresh)
+                        ? new Date(
+                                signedJWT
+                                        .getJWTClaimsSet()
+                                        .getExpirationTime()
+                                        .toInstant()
+                                        .plus(REFRESHABLE_DURATION, ChronoUnit.SECONDS)
+                                        .toEpochMilli())
+                        : signedJWT.getJWTClaimsSet().getExpirationTime();
+        if (!(verifiedJWT && expriTime.after(new Date()))) {
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
-        if(!invalidatedTokenDao.existsbyId(signedJWT.getJWTClaimsSet().getJWTID())){
+        if (invalidatedTokenDao.existsbyId(signedJWT.getJWTClaimsSet().getJWTID())) {
             throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         }
 
@@ -97,15 +110,12 @@ public class JwtTokenServiceImpl implements JwtTokenService {
 
     @Override
     public void revokeToken(String token) throws JOSEException, ParseException {
-        var signedJWT = verifierToken(token,false);
+        var signedJWT = verifierToken(token, false);
         String jti = signedJWT.getJWTClaimsSet().getJWTID();
         Date expirationTime = signedJWT.getJWTClaimsSet().getExpirationTime();
 
-        InvalidToken invalidToken = InvalidToken.builder()
-                .id(jti)
-                .expire_time(expirationTime)
-                .build();
+        InvalidToken invalidToken =
+                InvalidToken.builder().id(jti).expire_time(expirationTime).build();
         invalidatedTokenDao.save(invalidToken);
     }
-
 }

@@ -13,5 +13,4 @@ public class CotDiemApDungChoLop {
     private Integer ma_mon_lop_hoc_ky;
 
     private Integer ma_cot_diem;
-
 }

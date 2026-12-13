@@ -23,5 +23,4 @@ public class DiemHocSinh {
     private String ket_qua_dat_hoac_chua_dat;
 
     private String ghi_chu;
-
 }

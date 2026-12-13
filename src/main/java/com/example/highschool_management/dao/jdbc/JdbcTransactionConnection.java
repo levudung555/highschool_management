@@ -1,8 +1,8 @@
 package com.example.highschool_management.dao.jdbc;
 
-import org.springframework.jdbc.datasource.DataSourceUtils;
-import javax.sql.DataSource;
 import java.sql.Connection;
+import javax.sql.DataSource;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 
 final class JdbcTransactionConnection implements AutoCloseable {
     private final DataSource dataSource;
@@ -13,7 +13,9 @@ final class JdbcTransactionConnection implements AutoCloseable {
         this.connection = DataSourceUtils.getConnection(dataSource);
     }
 
-    Connection get() { return connection; }
+    Connection get() {
+        return connection;
+    }
 
     @Override
     public void close() {

@@ -7,7 +7,6 @@ import com.example.highschool_management.enums.EnumType;
 import com.example.highschool_management.model.CanBo;
 import com.example.highschool_management.model.TaiKhoan;
 import lombok.RequiredArgsConstructor;
-import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
@@ -32,8 +31,14 @@ public class DataInitializer {
 
     @Bean
     CommandLineRunner initData() {
-        return args -> createIfNotExist(new CreateTaiKhoanRequest(
-                "AD01", "Quản trị trường", adminTenDangNhap, adminMatKhau, EnumType.ADMIN));
+        return args ->
+                createIfNotExist(
+                        new CreateTaiKhoanRequest(
+                                "AD01",
+                                "Quản trị trường",
+                                adminTenDangNhap,
+                                adminMatKhau,
+                                EnumType.ADMIN));
     }
 
     private void createIfNotExist(CreateTaiKhoanRequest request) {
@@ -41,21 +46,24 @@ public class DataInitializer {
             return;
         }
 
-        CanBo canBo = canBoDao.findByMaNghiepVu(request.maNghiepVu())
-                .orElseGet(() -> {
-                    CanBo moi = new CanBo();
-                    moi.setMa_nghiep_vu(request.maNghiepVu());
-                    moi.setHo_ten(request.tenCanBo());
-                    return canBoDao.save(moi);
-                });
+        CanBo canBo =
+                canBoDao.findByMaNghiepVu(request.maNghiepVu())
+                        .orElseGet(
+                                () -> {
+                                    CanBo moi = new CanBo();
+                                    moi.setMa_nghiep_vu(request.maNghiepVu());
+                                    moi.setHo_ten(request.tenCanBo());
+                                    return canBoDao.save(moi);
+                                });
 
-        taiKhoanDao.save(TaiKhoan.builder()
-                .maCanBo(canBo.getMa_dinh_danh())
-                .tenDangNhap(request.tenDangNhap())
-                .matKhauDaBam(passwordEncoder.encode(request.matKhau()))
-                .vaiTro(request.vaiTro().name())
-                .dangHoatDong(true)
-                .build());
+        taiKhoanDao.save(
+                TaiKhoan.builder()
+                        .maCanBo(canBo.getMa_dinh_danh())
+                        .tenDangNhap(request.tenDangNhap())
+                        .matKhauDaBam(passwordEncoder.encode(request.matKhau()))
+                        .vaiTro(request.vaiTro().name())
+                        .dangHoatDong(true)
+                        .build());
 
         log.info("Đã tạo tài khoản '{}' vai trò {}", request.tenDangNhap(), request.vaiTro());
     }

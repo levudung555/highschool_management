@@ -4,7 +4,9 @@ import lombok.*;
 
 @Getter
 @Setter
-@Builder @NoArgsConstructor @AllArgsConstructor
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class TaiKhoan {
     private Integer maDinhDanh;
 
@@ -19,6 +21,4 @@ public class TaiKhoan {
     private String vaiTro;
 
     private Boolean dangHoatDong;
-
-
 }

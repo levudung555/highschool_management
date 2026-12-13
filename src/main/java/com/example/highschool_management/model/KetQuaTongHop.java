@@ -23,5 +23,4 @@ public class KetQuaTongHop {
     private String du_lieu_tai_lan_tong_hop;
 
     private String quyet_dinh_cuoi_nam;
-
 }

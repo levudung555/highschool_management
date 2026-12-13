@@ -15,5 +15,4 @@ public class KetQuaDiemDanh {
     private Integer ma_ho_so_hoc_sinh_theo_nam;
 
     private String trang_thai;
-
 }

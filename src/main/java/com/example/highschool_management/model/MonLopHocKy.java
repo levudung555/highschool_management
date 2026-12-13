@@ -15,5 +15,4 @@ public class MonLopHocKy {
     private Integer ma_hoc_ky;
 
     private Integer ma_mon_hoc;
-
 }

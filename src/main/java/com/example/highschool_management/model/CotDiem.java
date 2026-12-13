@@ -17,5 +17,4 @@ public class CotDiem {
     private String ma_nghiep_vu;
 
     private String loai;
-
 }

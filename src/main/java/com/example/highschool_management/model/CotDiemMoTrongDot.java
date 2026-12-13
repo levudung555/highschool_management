@@ -13,5 +13,4 @@ public class CotDiemMoTrongDot {
     private Integer ma_dot_nhap_diem;
 
     private Integer ma_cot_diem;
-
 }

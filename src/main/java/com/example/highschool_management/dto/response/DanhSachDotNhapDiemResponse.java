@@ -1,11 +1,10 @@
 package com.example.highschool_management.dto.response;
 
 import com.example.highschool_management.enums.TrangThaiDotNhapDiem;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDate;
 import lombok.Builder;
 import lombok.Data;
-
-import java.time.LocalDate;
-import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Builder
 @Data

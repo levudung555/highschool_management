@@ -15,5 +15,4 @@ public class MonHoc {
     private String ten;
 
     private String hinh_thuc_danh_gia;
-
 }

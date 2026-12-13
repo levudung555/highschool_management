@@ -19,5 +19,4 @@ public class NhatKyYeuCau {
     private String ma_bam_noi_dung_yeu_cau;
 
     private String noi_dung_phan_hoi;
-
 }

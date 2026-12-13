@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import org.springframework.web.bind.annotation.BindParam;
 
 @Data
 public class LocDotNhapDiemRequest {
@@ -27,7 +28,22 @@ public class LocDotNhapDiemRequest {
     @Min(1)
     @Max(100)
     @com.fasterxml.jackson.annotation.JsonProperty("kich_thuoc")
-    private Integer kichThuoc=10;
+    private Integer kichThuoc = 10;
 
-
+    public LocDotNhapDiemRequest(
+            @BindParam("ma_hoc_ky") Long maHocKy,
+            @BindParam("tu_khoa") String tuKhoa,
+            @BindParam("trang_thai") TrangThaiDotNhapDiem trangThai,
+            Integer trang,
+            @BindParam("kich_thuoc") Integer kichThuoc) {
+        this.maHocKy = maHocKy;
+        this.tuKhoa = tuKhoa;
+        this.trangThai = trangThai;
+        if (trang != null) {
+            this.trang = trang;
+        }
+        if (kichThuoc != null) {
+            this.kichThuoc = kichThuoc;
+        }
+    }
 }

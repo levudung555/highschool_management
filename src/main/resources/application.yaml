@@ -3,6 +3,11 @@ spring:
     name: highschool_management
   profiles:
     active: dev
+  datasource:
+    hikari:
+      data-source-properties:
+        "[connectionTimeZone]": "+00:00"
+        "[forceConnectionTimeZoneToSession]": true
 
 server:
   servlet:

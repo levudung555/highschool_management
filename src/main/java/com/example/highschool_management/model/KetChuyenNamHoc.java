@@ -19,5 +19,4 @@ public class KetChuyenNamHoc {
     private Integer ma_lop_dich;
 
     private String trang_thai;
-
 }

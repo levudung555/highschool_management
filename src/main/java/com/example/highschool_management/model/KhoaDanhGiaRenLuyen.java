@@ -17,5 +17,4 @@ public class KhoaDanhGiaRenLuyen {
     private Boolean khoa_nhan_xet;
 
     private Boolean khoa_muc_ren_luyen;
-
 }

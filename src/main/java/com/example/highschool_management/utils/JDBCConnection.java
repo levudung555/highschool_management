@@ -1,10 +1,9 @@
 package com.example.highschool_management.utils;
 
-import org.springframework.stereotype.Component;
-
-import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
+import javax.sql.DataSource;
+import org.springframework.stereotype.Component;
 
 @Component
 public class JDBCConnection {

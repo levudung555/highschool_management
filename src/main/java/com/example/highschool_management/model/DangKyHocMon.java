@@ -19,5 +19,4 @@ public class DangKyHocMon {
     private String trang_thai;
 
     private String can_cu;
-
 }

@@ -13,5 +13,4 @@ public class CanBo {
     private String ma_nghiep_vu;
 
     private String ho_ten;
-
 }

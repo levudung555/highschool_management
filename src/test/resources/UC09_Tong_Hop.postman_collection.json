@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "UC09 - Tong hop hoc ky va ca nam",
+    "description": "Preview, commit a final snapshot, and record an approved reassessment. Run only against a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081/highschool_management" },
+    { "key": "accessToken", "value": "" },
+    { "key": "maLop", "value": "1" },
+    { "key": "previewToken", "value": "" },
+    { "key": "idempotencyKey", "value": "uc09-commit-001" },
+    { "key": "maHoSo", "value": "1" },
+    { "key": "maMon", "value": "1" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Xem truoc tong hop YEAR",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"ma_lop\": {{maLop}},\n  \"giai_doan_tong_hop\": \"YEAR\"\n}" },
+        "url": "{{baseUrl}}/api/v1/tong-hop/xem-truoc"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": [
+          "const body = pm.response.json();",
+          "if (body.result && body.result.preview_token) pm.collectionVariables.set('previewToken', body.result.preview_token);"
+        ] }
+      }]
+    },
+    {
+      "name": "Chot ket qua da xem truoc",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"ma_lop\": {{maLop}},\n  \"giai_doan_tong_hop\": \"YEAR\",\n  \"preview_token\": \"{{previewToken}}\"\n}" },
+        "url": "{{baseUrl}}/api/v1/tong-hop/chot"
+      }
+    },
+    {
+      "name": "Ghi nhan danh gia lai mon NUMBER",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"ma_ho_so_hoc_sinh_theo_nam\": {{maHoSo}},\n  \"loai\": \"SUBJECT\",\n  \"ma_mon_hoc\": {{maMon}},\n  \"gia_tri_danh_gia\": \"6.5\",\n  \"can_cu\": \"Bien ban ket qua danh gia lai da duoc phe duyet\"\n}" },
+        "url": "{{baseUrl}}/api/v1/danh-gia-lai"
+      }
+    },
+    {
+      "name": "Ghi nhan danh gia lai ren luyen",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"ma_ho_so_hoc_sinh_theo_nam\": {{maHoSo}},\n  \"loai\": \"CONDUCT\",\n  \"gia_tri_danh_gia\": \"D\",\n  \"can_cu\": \"Ket qua ren luyen he da duoc xac nhan\"\n}" },
+        "url": "{{baseUrl}}/api/v1/danh-gia-lai"
+      }
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 package com.example.highschool_management.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -8,14 +10,18 @@ import lombok.Data;
 
 @Data
 public class KhoaDotNhapDiemRequest {
-    @NotNull @Positive
-    @com.fasterxml.jackson.annotation.JsonProperty("phien_ban")
+    @NotNull
+    @Positive
+    @JsonProperty("phien_ban")
     private Integer phienBan;
 
     @NotNull
-    @com.fasterxml.jackson.annotation.JsonProperty("dang_khoa")
+    @JsonProperty("dang_khoa")
     private Boolean dangKhoa;
 
-    @NotBlank @Size(max = 500)
+    @NotBlank
+    @Size(max = 500)
+    @JsonProperty("ly_do")
+    @JsonAlias("lyDo")
     private String lyDo;
 }

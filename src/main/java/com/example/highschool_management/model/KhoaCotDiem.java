@@ -13,5 +13,4 @@ public class KhoaCotDiem {
     private Integer ma_cot_diem_ap_dung_cho_lop;
 
     private Boolean dang_khoa;
-
 }

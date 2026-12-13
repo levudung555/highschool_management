@@ -1,10 +1,9 @@
 package com.example.highschool_management.model;
 
+import java.util.Date;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
-
-import java.util.Date;
 
 @Getter
 @Setter
@@ -13,5 +12,4 @@ public class InvalidToken {
     private String id;
 
     private Date expire_time;
-
 }

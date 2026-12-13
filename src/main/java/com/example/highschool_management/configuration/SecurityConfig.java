@@ -3,10 +3,8 @@ package com.example.highschool_management.configuration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -16,24 +14,27 @@ import org.springframework.security.web.SecurityFilterChain;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final String[] PUBLIC_URLS={
-            "/users", "/auth/token", "/auth/introspect", "/auth/logout", "/auth/refresh"
+    private final String[] PUBLIC_URLS = {
+        "/users", "/auth/token", "/auth/introspect", "/auth/logout", "/auth/refresh"
     };
     private final CustomJwtDecoder customJwtDecoder;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(authz -> authz
-                .requestMatchers(PUBLIC_URLS).permitAll()
-                .anyRequest().authenticated()
-        );
+        http.authorizeHttpRequests(
+                authz ->
+                        authz.requestMatchers(PUBLIC_URLS)
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated());
 
         http.oauth2ResourceServer(
-                oauth2->
+                oauth2 ->
                         oauth2.jwt(
-                                jwt->
-                                        jwt.decoder(customJwtDecoder)
-                                                .jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                                        jwt ->
+                                                jwt.decoder(customJwtDecoder)
+                                                        .jwtAuthenticationConverter(
+                                                                jwtAuthenticationConverter()))
                                 .authenticationEntryPoint(new JwtAuthentiaconEntryPoint()));
 
         http.csrf(csrf -> csrf.disable());
@@ -42,11 +43,12 @@ public class SecurityConfig {
 
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter jwtGrantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        JwtGrantedAuthoritiesConverter jwtGrantedAuthoritiesConverter =
+                new JwtGrantedAuthoritiesConverter();
         jwtGrantedAuthoritiesConverter.setAuthorityPrefix("");
         JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
-        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(jwtGrantedAuthoritiesConverter);
+        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(
+                jwtGrantedAuthoritiesConverter);
         return jwtAuthenticationConverter;
     }
-
 }

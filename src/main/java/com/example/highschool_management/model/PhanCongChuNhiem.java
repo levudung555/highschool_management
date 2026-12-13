@@ -15,5 +15,4 @@ public class PhanCongChuNhiem {
     private Integer ma_hoc_ky;
 
     private Integer ma_can_bo;
-
 }

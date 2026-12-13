@@ -3,18 +3,18 @@ package com.example.highschool_management.dao.jdbc;
 import com.example.highschool_management.dao.CanBoDao;
 import com.example.highschool_management.model.CanBo;
 import com.example.highschool_management.utils.JDBCConnection;
-import org.springframework.stereotype.Repository;
-
 import java.sql.*;
 import java.util.Optional;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class CanBoDaoImpl implements CanBoDao {
     @Override
     public Optional<CanBo> findByMaNghiepVu(String ma) {
-        String sql = "SELECT ma_dinh_danh, phien_ban, ma_nghiep_vu, ho_ten FROM can_bo WHERE ma_nghiep_vu = ? LIMIT 1";
+        String sql =
+                "SELECT ma_dinh_danh, phien_ban, ma_nghiep_vu, ho_ten FROM can_bo WHERE ma_nghiep_vu = ? LIMIT 1";
         try (Connection conn = JDBCConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+                PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, ma);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -36,7 +36,8 @@ public class CanBoDaoImpl implements CanBoDao {
     public CanBo save(CanBo cb) {
         String sql = "INSERT INTO can_bo(phien_ban, ma_nghiep_vu, ho_ten) VALUES (1, ?, ?)";
         try (Connection conn = JDBCConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                PreparedStatement ps =
+                        conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, cb.getMa_nghiep_vu());
             ps.setString(2, cb.getHo_ten());
             ps.executeUpdate();

@@ -1,8 +1,8 @@
 package com.example.highschool_management.model;
 
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
-import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -18,5 +18,4 @@ public class BuoiDiemDanh {
     private String buoi_hoc;
 
     private Boolean tinh_vao_chuyen_can_ca_nam;
-
 }
