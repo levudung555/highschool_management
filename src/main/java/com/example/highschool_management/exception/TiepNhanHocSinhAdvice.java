@@ -3,6 +3,9 @@ package com.example.highschool_management.exception;
 import com.example.highschool_management.controller.TiepNhanHocSinhController;
 import com.example.highschool_management.controller.PhanLopController;
 import com.example.highschool_management.controller.HoSoHocSinhController;
+import com.example.highschool_management.controller.DiemDanhController;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -19,10 +22,24 @@ import java.util.List;
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = {TiepNhanHocSinhController.class, PhanLopController.class,
-        HoSoHocSinhController.class})
+        HoSoHocSinhController.class, DiemDanhController.class})
 public class TiepNhanHocSinhAdvice {
     public record Issue(String field, String message) {}
     public record Loi(String code, String message, List<?> issues) {}
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Loi> thieuThamSo(MissingServletRequestParameterException ex) {
+        return loiThamSo(ex.getParameterName(), "Thiếu tham số bắt buộc");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Loi> saiThamSo(MethodArgumentTypeMismatchException ex) {
+        return loiThamSo(ex.getName(), "Tham số không đúng định dạng");
+    }
+
+    private ResponseEntity<Loi> loiThamSo(String field, String message) {
+        return ResponseEntity.status(422).body(new Loi("INVALID_INPUT", message, List.of(new Issue(field, message))));
+    }
 
     @ExceptionHandler(LoiPhanLop.class)
     public ResponseEntity<Loi> loiPhanLop(LoiPhanLop ex) {
@@ -51,12 +68,12 @@ public class TiepNhanHocSinhAdvice {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Loi> thieuQuyen(AccessDeniedException ex) {
         return ResponseEntity.status(403).body(
-                new Loi("FORBIDDEN", "Chức năng này dành cho giáo vụ", List.of()));
+                new Loi("FORBIDDEN", "Tài khoản không có quyền thực hiện chức năng này", List.of()));
     }
 
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<Loi> loiDatabase(DataAccessException ex) {
-        log.error("Lỗi truy cập dữ liệu tiếp nhận hoặc phân lớp", ex);
+        log.error("Lỗi truy cập dữ liệu học sinh", ex);
         return ResponseEntity.internalServerError().body(new Loi(
                 "DATABASE_ERROR", "Lỗi dữ liệu. Kiểm tra các hồ sơ đã lưu trước khi thử lại.", List.of()));
     }
