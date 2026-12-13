@@ -30,6 +30,7 @@ function menu() {
     if (assignments().some((a) => a.subject))
       items.push(["grades", "Sổ điểm", "BookOpenCheck"]);
   }
+  items.push(["audit", "Nhật ký hoạt động", "FileText"]);
   return items;
 }
 async function renderPage() {
@@ -58,9 +59,13 @@ async function renderPage() {
   const screen = $("screen");
   screen.innerHTML =
     '<div class="blank" role="status"><span class="spinner-border spinner-border-sm"></span>Đang tải…</div>';
-  const heading = `<div class="heading mb-4"><div><h1>${key === "home" ? "Xin chào, " + e(me.name) : title}</h1><p>${key === "home" ? roles[me.role] + " · " : ""}${e($("year").selectedOptions[0]?.text || "Chưa có năm học")} ${termId ? " · Học kỳ " + terms.find((t) => t.id === termId).num : ""}</p></div></div>`;
+  const heading =
+    key === "audit"
+      ? auditHeading()
+      : `<div class="heading mb-4"><div><h1>${key === "home" ? "Xin chào, " + e(me.name) : title}</h1><p>${key === "home" ? roles[me.role] + " · " : ""}${e($("year").selectedOptions[0]?.text || "Chưa có năm học")} ${termId ? " · Học kỳ " + terms.find((t) => t.id === termId).num : ""}</p></div></div>`;
   try {
-    const noYear = !currentYear && !["setup", "home", "accounts"].includes(key);
+    const noYear =
+      !currentYear && !["setup", "home", "accounts", "audit"].includes(key);
     const noTerm =
       !termId && ["subjects", "assign", "periods", "locks"].includes(key);
     const noClass =

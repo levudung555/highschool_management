@@ -25,6 +25,14 @@
 | Giáo vụ | UC10 mở **Báo cáo**. Nếu đủ bản chốt còn hiệu lực, tải Excel. Khi dữ liệu đổi, mở lại báo cáo. |
 | Giáo vụ | UC11 chọn năm kế tiếp đã thiết lập lớp và học kỳ, chọn lớp đích cho từng học sinh đủ điều kiện. Chỉ được kết chuyển trong học kỳ I của năm đích. Kiểm tra bản xem trước, xác nhận hoặc hủy kết chuyển theo điều kiện của hệ thống. |
 
+## UC14 · Nhật ký hoạt động
+
+Mở **Nhật ký hoạt động** ở cuối menu. Quản trị trường xem toàn trường và có thể lọc tên hoặc tài khoản. Giáo vụ và giáo viên chỉ xem thao tác của mình. Nhật ký dùng giờ Việt Nam, bao gồm cả ngày bắt đầu và ngày kết thúc, độc lập với năm học ở đầu trang.
+
+Chọn nghiệp vụ, thao tác hoặc nhập mã nhật ký hay mã đối tượng rồi bấm **Tìm kiếm**. Chọn **Chi tiết** để xem nội dung đã ghi. Một số bản ghi chỉ có kết quả, không đủ dữ liệu trước và sau. Dùng **Đặt lại** để xóa bộ lọc và **Tải lại** để cập nhật.
+
+Màn hình `ui/audit.js` gọi hai API chỉ đọc `GET /api/v1/audit-logs` và `GET /api/v1/audit-logs/{id}`. Luồng xử lý đi qua `NhatKyController`, `TraCuuNhatKyServiceImpl` và `TraCuuNhatKyDaoImpl`. Máy chủ giới hạn các truy vấn theo người thực hiện trong bảng `nhat_ky_thay_doi`.
+
 ## Đọc mã
 
 - `src/main/resources/static/index.html` chứa màn hình đăng nhập và khung ứng dụng. `ui/start.js` lấy danh tính, tạo menu và đồng bộ năm học, học kỳ.
