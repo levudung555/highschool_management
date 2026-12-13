@@ -2,6 +2,7 @@ package com.example.highschool_management.configuration;
 
 import com.example.highschool_management.dto.request.IntrospectRequest;
 import com.example.highschool_management.service.AuthenticationService;
+import com.example.highschool_management.dao.TaiKhoanDao;
 import java.util.Objects;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.AccessLevel;
@@ -24,6 +25,7 @@ public class CustomJwtDecoder implements JwtDecoder {
     private String signerKey;
 
     final AuthenticationService authenticationService;
+    final TaiKhoanDao taiKhoanDao;
     NimbusJwtDecoder nimbusJwtDecoder = null;
 
     @Override
@@ -43,6 +45,12 @@ public class CustomJwtDecoder implements JwtDecoder {
                             .macAlgorithm(MacAlgorithm.HS512)
                             .build();
         }
-        return nimbusJwtDecoder.decode(token);
+        Jwt jwt = nimbusJwtDecoder.decode(token);
+        // Quyền trong token cũ hết hiệu lực khi tài khoản bị khóa hoặc đổi vai trò.
+        taiKhoanDao.findByTenDangNhap(jwt.getSubject())
+                .filter(tk -> Boolean.TRUE.equals(tk.getDangHoatDong()))
+                .filter(tk -> ("ROLE_" + tk.getVaiTro()).equals(jwt.getClaimAsString("scope")))
+                .orElseThrow(() -> new JwtException("Phiên đăng nhập không còn hiệu lực"));
+        return jwt;
     }
 }

@@ -46,7 +46,9 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                         .findByTenDangNhap(request.tenDangNhap())
                         .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
         boolean match = passwordEncoder.matches(request.matKhau(), tk.getMatKhauDaBam());
-        if (!match) throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
+        if (!match || !Boolean.TRUE.equals(tk.getDangHoatDong())) {
+            throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
+        }
         var token = jwtTokenService.generateToken(tk, VALID_DURATION);
         return AuthenticationResponse.builder().token(token).authenticated(true).build();
     }
@@ -60,6 +62,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
                 taiKhoanDao
                         .findByTenDangNhap(signToken.getJWTClaimsSet().getSubject())
                         .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_EXISTED));
+        if (!Boolean.TRUE.equals(tenDangNhap.getDangHoatDong())) throw new AppException(ErrorCode.AUTHENTICATION_FAILED);
         var token = jwtTokenService.generateToken(tenDangNhap, REFRESHABLE_DURATION);
         return AuthenticationResponse.builder().token(token).authenticated(true).build();
     }

@@ -1,0 +1,34 @@
+# EduFlow · Quản lý học sinh THPT
+
+## Chạy tại máy phát triển
+
+1. Dùng JDK 21 và MySQL có sẵn cấu trúc dữ liệu của dự án, bao gồm các bảng và cột cho UC04, UC05, UC06 và UC11. Kiểm tra các tệp trong `database/` trước khi áp dụng thay đổi. Một số tệp chỉ chứa truy vấn kiểm tra.
+2. Cấu hình môi trường trong IntelliJ cho `HighschoolManagementApplication`. Cấu hình dev mặc định trỏ đến `jdbc:mysql://localhost:3306/quan_ly_hoc_sinh_thpt`. Có thể ghi đè bằng `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Dùng cùng cơ sở dữ liệu cho đăng nhập và nghiệp vụ.
+3. Cấu hình `JWT_SIGNER_KEY` (khóa ngẫu nhiên riêng, tối thiểu 64 byte cho HS512), `JWT_VALID_DURATION` và `JWT_REFRESHABLE_DURATION` tính bằng giây, cùng `ADMIN_PASSWORD`. Không đưa mật khẩu hoặc khóa thật vào Git. Trình khởi tạo chỉ tạo `admin` khi chưa tồn tại, không đổi mật khẩu tài khoản hiện có.
+4. Khởi động lại ứng dụng từ IntelliJ hoặc chạy `.\mvnw.cmd spring-boot:run` trong PowerShell đã có các biến trên. Mở [EduFlow tại máy phát triển](http://localhost:8081/highschool_management/). Trang web và API dùng cùng máy chủ. Bootstrap, biểu tượng và font đều được phục vụ tại chỗ.
+
+## Trình tự kiểm tra
+
+| Vai trò | Màn hình và thao tác |
+|---|---|
+| Quản trị trường | Mở **Phân quyền**, thêm cán bộ nếu chưa có hồ sơ. Chọn **Cấp tài khoản**, đặt tên đăng nhập và mật khẩu từ 10 ký tự, chọn giáo vụ hoặc giáo viên. Để ngừng truy cập, bỏ chọn **Cho phép đăng nhập**. |
+| Quản trị trường | UC01 tạo năm học, hai học kỳ, lớp và sức chứa. Vào **Môn và cột điểm**, chọn kỳ, thêm cột cho môn trong danh mục rồi gán môn cho lớp. Mẫu cột dùng chung theo kỳ và môn. |
+| Quản trị trường | UC02 chọn học kỳ và lớp. Gán giáo viên chủ nhiệm và giáo viên từng môn. Giáo viên cần tài khoản đang mở và phân công đúng kỳ. Tải lại trang giáo viên sau khi đổi phân công. |
+| Giáo vụ | UC03 thêm học sinh, chọn học sinh có sẵn hoặc nhập tệp .xlsx theo **Tải mẫu Excel**. Giữ nguyên tiêu đề các cột. Đọc kết quả từng dòng. |
+| Giáo vụ | UC04 mở **Phân lớp**, chọn học sinh và lớp khối 10. Thứ tự nhỏ hơn nhận nhóm điểm cao trước. Có thể chọn một lớp thủ công. Kiểm tra bản xem trước rồi xác nhận. |
+| Giáo vụ | UC05 bấm tên trong **Hồ sơ học sinh** để sửa, xem lịch sử, chuyển lớp hoặc đăng ký môn. Dùng **Danh sách lớp** kiểm tra lớp tại ngày hiệu lực. |
+| Giáo viên chủ nhiệm | UC06 chọn lớp, ngày và buổi đã có trong kế hoạch điểm danh. Các ngày cũ chỉ sửa được khi giáo vụ mở theo quy tắc hệ thống. |
+| Quản trị trường | UC12 tạo đợt nhập điểm và chọn cột. UC13 chọn lớp và nội dung khóa. Kiểm tra phạm vi trước khi ghi lý do và xác nhận. |
+| Giáo viên bộ môn | UC07 chọn lớp, môn và đợt trong **Sổ điểm**. Chỉ các ô có quyền mới cho sửa. |
+| Giáo viên chủ nhiệm | UC08 xem số buổi nghỉ và kết quả từng môn, điền nhận xét hoặc mức rèn luyện. Hai trường có thể khóa độc lập. |
+| Giáo vụ | UC09 chọn lớp và giai đoạn, bấm **Tính và xem trước** để tạo bản nháp. Xem chi tiết thiếu, bổ sung và tính lại trước khi chốt. Đánh giá lại môn hoặc rèn luyện cần bản chốt cả năm hợp lệ. |
+| Giáo vụ | UC10 mở **Báo cáo**. Nếu đủ bản chốt còn hiệu lực, tải Excel. Khi dữ liệu đổi, mở lại báo cáo. |
+| Giáo vụ | UC11 chọn năm kế tiếp đã thiết lập lớp và học kỳ, chọn lớp đích cho từng học sinh đủ điều kiện. Chỉ được kết chuyển trong học kỳ I của năm đích. Kiểm tra bản xem trước, xác nhận hoặc hủy kết chuyển theo điều kiện của hệ thống. |
+
+## Đọc mã
+
+- `src/main/resources/static/index.html` chứa màn hình đăng nhập và khung ứng dụng. `ui/start.js` lấy danh tính, tạo menu và đồng bộ năm học, học kỳ.
+- `ui/data.js` gửi yêu cầu, chuẩn hóa phản hồi và tải tệp. `ui/portal.js` chứa bảng, điều hướng thao tác và tổng quan.
+- `ui/admin.js` quản trị. `ui/app.js` danh sách và hồ sơ. `ui/office.js` tiếp nhận, phân lớp và chuyển lớp. `ui/teacher.js` điểm danh, sổ điểm và rèn luyện. `ui/results.js` tổng hợp, báo cáo và kết chuyển.
+- Máy chủ kiểm tra vai trò từ tài khoản và JWT. Thử mở đường dẫn của vai trò khác sẽ quay về tổng quan. Gọi trực tiếp API ngoài quyền bị từ chối. Mỗi tab lưu phiên trong sessionStorage. Đăng xuất khi dùng máy chung.
+- **Quên mật khẩu** hướng dẫn liên hệ quản trị viên. Hệ thống chưa cung cấp chức năng tự đặt lại mật khẩu qua email.

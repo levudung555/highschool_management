@@ -5,6 +5,9 @@ import com.example.highschool_management.controller.PhanLopController;
 import com.example.highschool_management.controller.HoSoHocSinhController;
 import com.example.highschool_management.controller.DiemDanhController;
 import com.example.highschool_management.controller.KetChuyenController;
+import com.example.highschool_management.controller.CongTruongController;
+import com.example.highschool_management.controller.RenLuyenController;
+import com.example.highschool_management.controller.BaoCaoController;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -23,7 +26,8 @@ import java.util.List;
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = {TiepNhanHocSinhController.class, PhanLopController.class,
-        HoSoHocSinhController.class, DiemDanhController.class, KetChuyenController.class})
+        HoSoHocSinhController.class, DiemDanhController.class, KetChuyenController.class,
+        CongTruongController.class, RenLuyenController.class, BaoCaoController.class})
 public class TiepNhanHocSinhAdvice {
     public record Issue(String field, String message) {}
     public record Loi(String code, String message, List<?> issues) {}
