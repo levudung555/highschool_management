@@ -16,7 +16,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 public class SecurityConfig {
 
     private final String[] PUBLIC_URLS = {
-        "/users", "/auth/token", "/auth/introspect", "/auth/logout", "/auth/refresh"
+        "/", "/index.html", "/ui/**", "/users", "/auth/token", "/auth/introspect", "/auth/logout", "/auth/refresh"
     };
     private final CustomJwtDecoder customJwtDecoder;
 
