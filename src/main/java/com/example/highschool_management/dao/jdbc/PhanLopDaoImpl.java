@@ -116,17 +116,18 @@ public class PhanLopDaoImpl implements PhanLopDao {
     }
 
     @Override
-    public long xepLop(long hoSo, long lop, LocalDate ngay) {
+    public long xepLop(long hoSo, long lop, LocalDate ngay, String lyDo) {
         var keys = new GeneratedKeyHolder();
         String sql = """
                 INSERT INTO lich_su_xep_lop(ma_ho_so_hoc_sinh_theo_nam, ma_lop, ngay_bat_dau, ly_do)
-                VALUES (?, ?, ?, 'Phân lớp đầu cấp')
+                VALUES (?, ?, ?, ?)
                 """;
         jdbc.update(c -> {
             var ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
             ps.setLong(1, hoSo);
             ps.setLong(2, lop);
             ps.setObject(3, ngay);
+            ps.setString(4, lyDo);
             return ps;
         }, keys);
         return Objects.requireNonNull(keys.getKey()).longValue();
@@ -159,22 +160,22 @@ public class PhanLopDaoImpl implements PhanLopDao {
     }
 
     @Override
-    public Optional<YeuCauCu> ketQuaCu(long actor, String key) {
+    public Optional<YeuCauCu> ketQuaCu(long actor, String route, String key) {
         return jdbc.query("""
                 SELECT ma_bam_noi_dung_yeu_cau, noi_dung_phan_hoi FROM nhat_ky_yeu_cau
-                WHERE ma_tai_khoan_nguoi_thuc_hien = ? AND duong_dan_xu_ly = '/api/v1/placements'
+                WHERE ma_tai_khoan_nguoi_thuc_hien = ? AND duong_dan_xu_ly = ?
                   AND khoa_chong_lap_yeu_cau = ?
-                """, (rs, i) -> new YeuCauCu(rs.getString(1), rs.getString(2)), actor, key)
+                """, (rs, i) -> new YeuCauCu(rs.getString(1), rs.getString(2)), actor, route, key)
                 .stream().findFirst();
     }
 
     @Override
-    public void luuKetQua(long actor, String key, String maBam, String json) {
+    public void luuKetQua(long actor, String route, String key, String maBam, String json) {
         jdbc.update("""
                 INSERT INTO nhat_ky_yeu_cau(ma_tai_khoan_nguoi_thuc_hien, duong_dan_xu_ly,
                         khoa_chong_lap_yeu_cau, ma_bam_noi_dung_yeu_cau, noi_dung_phan_hoi)
-                VALUES (?, '/api/v1/placements', ?, ?, ?)
-                """, actor, key, maBam, json);
+                VALUES (?, ?, ?, ?, ?)
+                """, actor, route, key, maBam, json);
     }
 
     @Override

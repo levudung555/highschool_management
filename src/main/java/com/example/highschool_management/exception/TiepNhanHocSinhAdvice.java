@@ -2,6 +2,7 @@ package com.example.highschool_management.exception;
 
 import com.example.highschool_management.controller.TiepNhanHocSinhController;
 import com.example.highschool_management.controller.PhanLopController;
+import com.example.highschool_management.controller.HoSoHocSinhController;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -17,7 +18,8 @@ import java.util.List;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {TiepNhanHocSinhController.class, PhanLopController.class})
+@RestControllerAdvice(assignableTypes = {TiepNhanHocSinhController.class, PhanLopController.class,
+        HoSoHocSinhController.class})
 public class TiepNhanHocSinhAdvice {
     public record Issue(String field, String message) {}
     public record Loi(String code, String message, List<?> issues) {}

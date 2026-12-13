@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('OFFICE')")
 public class PhanLopServiceImpl implements PhanLopService {
+    private static final String ROUTE = "/api/v1/placements";
     private final PhanLopDao dao;
     private final HocKyDao hocKyDao;
     private final ObjectMapper json;
@@ -70,7 +71,7 @@ public class PhanLopServiceImpl implements PhanLopService {
         // Khóa tài khoản trước khi kiểm tra key để hai lần bấm cùng lúc chỉ ghi một lần.
         long actor = giaoVu(user, true);
         String maBam = ky("confirm", request);
-        var cu = dao.ketQuaCu(actor, key);
+        var cu = dao.ketQuaCu(actor, ROUTE, key);
         if (cu.isPresent()) {
             if (!maBam.equals(cu.get().maBam())) {
                 throw new LoiNamHoc(409, "KEY_REUSED", "Idempotency-Key", "Khóa đã dùng cho nội dung khác");
@@ -84,14 +85,14 @@ public class PhanLopServiceImpl implements PhanLopService {
         }
         var ids = new ArrayList<Long>();
         for (var dong : keHoach.banXem().items()) {
-            long id = dao.xepLop(dong.studentYearId(), dong.classId(), request.starts());
+            long id = dao.xepLop(dong.studentYearId(), dong.classId(), request.starts(), "Phân lớp đầu cấp");
             dao.dangKyMon(dong.studentYearId(), keHoach.monTheoLop().getOrDefault(dong.classId(), List.of()));
             dao.ghiNhatKy(actor, "LICH_SU_XEP_LOP", id, "CREATE", json.writeValueAsString(Map.of(
                     "studentYearId", dong.studentYearId(), "classId", dong.classId(), "starts", request.starts())));
             ids.add(id);
         }
         KetQua ketQua = new KetQua(ids);
-        dao.luuKetQua(actor, key, maBam, json.writeValueAsString(ketQua));
+        dao.luuKetQua(actor, ROUTE, key, maBam, json.writeValueAsString(ketQua));
         return ketQua;
     }
 

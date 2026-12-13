@@ -21,10 +21,10 @@ public interface PhanLopDao {
     Map<Long, Integer> siSoCaoNhat(List<Long> ids, LocalDate tuNgay, LocalDate cuoiNam);
     List<Mon> monHoc(List<Long> ids, LocalDate tuNgay);
     void capNhatDiem(long hoSo, BigDecimal diem);
-    long xepLop(long hoSo, long lop, LocalDate ngay);
+    long xepLop(long hoSo, long lop, LocalDate ngay, String lyDo);
     void dangKyMon(long hoSo, List<Mon> danhSach);
     void ghiNhatKy(long actor, String loai, long id, String thaoTac, String json);
-    Optional<YeuCauCu> ketQuaCu(long actor, String key);
-    void luuKetQua(long actor, String key, String maBam, String json);
+    Optional<YeuCauCu> ketQuaCu(long actor, String route, String key);
+    void luuKetQua(long actor, String route, String key, String maBam, String json);
     List<ThanhVien> danhSachLop(long lop, LocalDate ngay);
 }
