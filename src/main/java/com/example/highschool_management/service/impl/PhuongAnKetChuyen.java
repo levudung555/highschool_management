@@ -73,6 +73,8 @@ final class PhuongAnKetChuyen {
             loi.add(new Loi(field, "TARGET_EXISTS", "Học sinh đã có hồ sơ năm đích"));
         } else if (hs.tongHop() == null) {
             loi.add(new Loi(field, "FINAL_REQUIRED", "Chưa có kết quả cả năm FINAL của lớp nguồn"));
+        } else if (!"FINAL".equals(hs.trangThaiTongHop())) {
+            loi.add(new Loi(field, "SUMMARY_NOT_FINAL", "Kết quả tổng hợp đã thay đổi, cần chốt lại trước khi kết chuyển"));
         } else if ("PENDING".equals(hs.quyetDinh())) {
             loi.add(new Loi(field, "PENDING", "Đang chờ đánh giá lại"));
         } else if ("COMPLETE".equals(hs.quyetDinh())) {

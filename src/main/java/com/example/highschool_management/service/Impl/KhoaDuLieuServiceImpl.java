@@ -13,6 +13,7 @@ import com.example.highschool_management.exception.AppException;
 import com.example.highschool_management.exception.ErrorCode;
 import com.example.highschool_management.mapper.KhoaDuLieuMapper;
 import com.example.highschool_management.service.KhoaDuLieuService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import com.example.highschool_management.validator.KhoaDuLieuValidator;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,6 +38,7 @@ public class KhoaDuLieuServiceImpl implements KhoaDuLieuService {
     private final KhoaDuLieuMapper mapper;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     @Transactional(readOnly = true)
@@ -57,6 +59,7 @@ public class KhoaDuLieuServiceImpl implements KhoaDuLieuService {
         }
         validateIds(request.getMaLop(), request.getMaHocKy());
         validator.lopHocKy(request.getMaLop(), request.getMaHocKy());
+        namHocWriteGuard.kiemTraHocKy(request.getMaHocKy());
         List<TrangThaiKhoaCotDiemRequest> items = validator.cotDiem(request);
         List<Long> ids =
                 items.stream().map(TrangThaiKhoaCotDiemRequest::getMaCotDiemApDungChoLop).toList();
@@ -145,6 +148,7 @@ public class KhoaDuLieuServiceImpl implements KhoaDuLieuService {
         }
         validateIds(request.getMaLop(), request.getMaHocKy());
         validator.lopHocKy(request.getMaLop(), request.getMaHocKy());
+        namHocWriteGuard.kiemTraHocKy(request.getMaHocKy());
         validator.renLuyen(request);
 
         KhoaDuLieuDao.TrangThaiKhoaRenLuyenData stored =

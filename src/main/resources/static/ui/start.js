@@ -16,6 +16,7 @@ function menu() {
       ["intake", "Tiếp nhận", "UserPlus"],
       ["placement", "Phân lớp", "School"],
       ["roster", "Danh sách lớp", "ClipboardList"],
+      ["attendancePlan", "Kế hoạch điểm danh", "CalendarDays"],
       ["attendanceLock", "Khóa điểm danh", "LockKeyhole"],
       ["summaryView", "Tổng hợp kết quả", "ListChecks"],
       ["reports", "Báo cáo", "ChartColumn"],
@@ -59,10 +60,19 @@ async function renderPage() {
   const screen = $("screen");
   screen.innerHTML =
     '<div class="blank" role="status"><span class="spinner-border spinner-border-sm"></span>Đang tải…</div>';
+  const selectedYear = years.find((year) => year.id == currentYear);
+  const selectedTerm = terms.find((term) => term.id == termId);
+  const selectedYearClosed = selectedYear && today() > selectedYear.ends;
+  const timeContext = [
+    selectedYear && `Năm học: ${date(selectedYear.starts)} – ${date(selectedYear.ends)}`,
+    selectedTerm && `Học kỳ ${selectedTerm.num}: ${date(selectedTerm.starts)} – ${date(selectedTerm.ends)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const heading =
     key === "audit"
       ? auditHeading()
-      : `<div class="heading mb-4"><div><h1>${key === "home" ? "Xin chào, " + e(me.name) : title}</h1><p>${key === "home" ? roles[me.role] + " · " : ""}${e($("year").selectedOptions[0]?.text || "Chưa có năm học")} ${termId ? " · Học kỳ " + terms.find((t) => t.id === termId).num : ""}</p></div></div>`;
+      : `<div class="heading mb-4"><div><h1>${key === "home" ? "Xin chào, " + e(me.name) : title}</h1><p>${key === "home" ? roles[me.role] + " · " : ""}${e($("year").selectedOptions[0]?.text || "Chưa có năm học")} ${selectedTerm ? " · Học kỳ " + selectedTerm.num : ""}${timeContext ? " · " + e(timeContext) : ""}</p>${selectedYearClosed ? `<p class="text-danger mb-0">Năm học đã kết thúc ngày ${date(selectedYear.ends)}. Dữ liệu đang ở chế độ chỉ xem.</p>` : ""}</div></div>`;
   try {
     const noYear =
       !currentYear && !["setup", "home", "accounts", "audit"].includes(key);
@@ -74,6 +84,7 @@ async function renderPage() {
         "assign",
         "locks",
         "roster",
+        "attendancePlan",
         "attendanceLock",
         "summaryView",
         "reports",
@@ -121,6 +132,7 @@ async function chooseYear(year) {
       delete state.asOf;
       delete state.sourcePage;
       delete state.search;
+      delete state.attendanceExcludedDays;
     }
     terms = ts;
     classes = cs;

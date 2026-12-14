@@ -25,7 +25,7 @@ public class SoDiemController {
     }
 
     @PutMapping("/diem")
-    @PreAuthorize("hasAnyRole('OFFICE','TEACHER')")
+    @PreAuthorize("hasRole('TEACHER')")
     public ApiResponse<LuuDiemResponse> luuDiem(@Valid @RequestBody LuuDiemRequest request) {
         return ApiResponse.<LuuDiemResponse>builder().result(service.luuDiem(request)).build();
     }

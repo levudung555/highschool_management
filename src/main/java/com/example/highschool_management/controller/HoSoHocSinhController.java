@@ -40,8 +40,9 @@ public class HoSoHocSinhController {
     }
 
     @PatchMapping("/students/{id}")
-    public HocSinh sua(@PathVariable long id, @Valid @RequestBody SuaHocSinhRequest request, Authentication auth) {
-        return service.sua(id, request, auth.getName());
+    public HocSinh sua(@PathVariable long id, @RequestParam long yearId,
+                       @Valid @RequestBody SuaHocSinhRequest request, Authentication auth) {
+        return service.sua(id, yearId, request, auth.getName());
     }
 
     @PostMapping("/transfers")

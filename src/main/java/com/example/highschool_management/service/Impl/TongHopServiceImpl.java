@@ -36,10 +36,12 @@ public class TongHopServiceImpl implements TongHopService {
     private final NhatKyThayDoiDao nhatKy;
     private final PreviewTokenSigner tokenService;
     private final ObjectMapper mapper;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     @Transactional
     public XemTruoc xemTruoc(XemTruocTongHopRequest request) {
+        namHocWriteGuard.kiemTraLop(request.getMaLop());
         TongHopResponses.XemTruoc result =
                 tinhToan(request.getMaLop(), request.getGiaiDoanTongHop(), true).response;
         return result;
@@ -48,6 +50,7 @@ public class TongHopServiceImpl implements TongHopService {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public Chot chot(ChotTongHopRequest request, String idempotencyKey) {
+        namHocWriteGuard.kiemTraLop(request.getMaLop());
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 200)
             throw new AppException(ErrorCode.INVALID_KEY);
         String path = "/api/v1/tong-hop/chot";
@@ -142,6 +145,7 @@ public class TongHopServiceImpl implements TongHopService {
     @Override
     @Transactional
     public DanhGiaLai taoDanhGiaLai(TaoDanhGiaLaiRequest request) {
+        namHocWriteGuard.kiemTraHoSoNam(request.getMaHoSoHocSinhTheoNam());
         long account = maTaiKhoan();
         Map<String, Object> prof =
                 repository

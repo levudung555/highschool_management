@@ -18,6 +18,10 @@ function resultControls() {
 // UC09 — không chốt khi còn thiếu dữ liệu.
 views.summaryView = async () => {
   const controls = resultControls();
+  if (today() > yearData().ends) {
+    state.previewRequested = false;
+    return savedResults(controls, true);
+  }
   const body = { ma_lop: classId, giai_doan_tong_hop: state.stage };
   // API xem trước ghi bản nháp. Chỉ gọi khi người dùng yêu cầu.
   if (!state.previewRequested)
@@ -31,6 +35,7 @@ views.summaryView = async () => {
             state.previewRequested = true;
             return renderPage();
           }),
+          action("Xem kết quả đã chốt", () => (location.hash = "reports")),
         ),
       )
     );
@@ -138,50 +143,45 @@ views.summaryView = async () => {
     )
   );
 };
-// UC10
-views.reports = async () => {
-  const controls = resultControls();
+// UC09 và UC10 đọc cùng bản chốt, không tạo bản nháp khi xem lịch sử.
+views.reports = () => savedResults(resultControls(), today() > yearData().ends);
+
+async function savedResults(controls, closed) {
   const path = "reports/class-results";
-  const params = "?classId=" + classId + "&stage=" + state.stage;
+  const stage = state.stage;
+  const room = classes.find((item) => item.id == classId);
+  const filename = `KetQua-${room?.name || classId}-${stage}-${yearData().code}.xlsx`;
+  const params = "?classId=" + classId + "&stage=" + stage;
   let r;
   try {
     r = await api(path + params);
   } catch (err) {
     return controls + empty(err.message);
   }
-  return (
-    controls +
-    panel(
-      r.title + " · " + r.items.length + " học sinh",
-      grid(
-        r.columns.map(e),
-        r.items.map((row) => row.map(e)),
-      ),
-      r.reportToken
-        ? primary(
-            "Xuất Excel",
-            () =>
-              download(
-                path +
-                  ".xlsx" +
-                  params +
-                  "&reportToken=" +
-                  encodeURIComponent(r.reportToken),
-                "KetQua-" + state.stage + ".xlsx",
-              ),
-            "Download",
-          )
-        : action("Xem tổng hợp", () => (location.hash = "summaryView")),
-    )
+  const actions = r.reportToken
+    ? primary("Xuất Excel", () =>
+        download(path + ".xlsx" + params + "&reportToken=" + encodeURIComponent(r.reportToken), filename),
+      "Download")
+    : closed ? "" : action("Xem tổng hợp", () => (location.hash = "summaryView"));
+  if (!r.items.length) {
+    return controls + panel(r.title, empty(r.note || "Chưa có kết quả đã chốt."), actions);
+  }
+  const note = r.note ? bar(`<span>${e(r.note)}</span>`) : "";
+  return controls + panel(
+    r.title + " · " + r.items.length + (r.reportToken ? " học sinh đã chốt" : " học sinh"),
+    note + grid(r.columns.map(e), r.items.map((row) => row.map(e))),
+    actions,
   );
-};
+}
 // UC11
 views.rollover = async () => {
+  const sourceYear = yearData();
+  const closed = sourceYear && today() > sourceYear.ends;
   const later = years
     .filter(
       (y) =>
         Number(y.starts.slice(0, 4)) ===
-        Number(yearData().starts.slice(0, 4)) + 1,
+        Number(sourceYear.starts.slice(0, 4)) + 1,
     )
     .sort((a, b) => a.starts.localeCompare(b.starts));
   const target = remember(
@@ -202,12 +202,21 @@ views.rollover = async () => {
     );
   }
   function destination(p) {
-    if (p.rolloverId)
+    if (p.rolloverId) {
+      const targetClass = rooms.find((c) => c.id == p.targetClassId);
       return (
-        (p.needsReview ? pill("Rà soát", false) : pill("Đã chuyển")) +
-        action("Hủy", () => cancel(p))
+        bar(
+          p.needsReview ? pill("Cần đối chiếu", false) : pill("Đã chuyển"),
+          targetClass ? e(targetClass.name) : "",
+        ) +
+        (closed ? "" : action("Hủy", () => cancel(p)))
       );
-    if (!["PROMOTE", "REPEAT"].includes(p.decision) || !year) return "—";
+    }
+    if (
+      !["PROMOTE", "REPEAT"].includes(p.decision) ||
+      p.summaryStatus !== "FINAL" ||
+      !year
+    ) return "—";
     const choices = rooms.filter(
       (c) => c.grade === source.grade + (p.decision === "PROMOTE" ? 1 : 0),
     );
@@ -265,11 +274,19 @@ views.rollover = async () => {
         pupils.map((p) => [
           e(p.code),
           e(p.name),
-          decisions[p.decision] || "Chưa chốt",
+          bar(
+            decisions[p.decision] || "Chưa chốt",
+            p.summaryStatus === "STALE"
+              ? pill("Bản tổng hợp cũ", false)
+              : p.summaryStatus === "FINAL"
+                ? pill("Đã chốt")
+                : "",
+          ),
           destination(p),
         ]),
       ),
-      rooms.length ? primary("Xem trước", preview) : "",
+      !closed && rooms.length ? primary("Xem trước", preview) :
+        closed ? pill("Năm học đã kết thúc · chỉ xem lịch sử", false) : "",
     )
   );
 };

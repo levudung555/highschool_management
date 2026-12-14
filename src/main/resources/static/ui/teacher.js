@@ -86,7 +86,10 @@ async function attendance(office) {
   return (
     controls +
     panel(
-      "Điểm danh · " + data.items.length + " học sinh",
+      "Điểm danh · " + data.items.length + " học sinh" +
+        (data.countsForYear
+          ? " · Tính vào chuyên cần cả năm"
+          : " · Không tính vào chuyên cần cả năm"),
       grid(
         ["Mã", "Học sinh", "Trạng thái"],
         data.items.map((s, i) => [
@@ -105,6 +108,28 @@ async function attendance(office) {
   );
 }
 // UC07
+const gradeTypeNames = { TX: "Thường xuyên", GK: "Giữa kỳ", CK: "Cuối kỳ" };
+const gradePeriodStatusNames = {
+  CHUA_BAT_DAU: "Chưa đến thời gian nhập",
+  DANG_MO: "Đang mở",
+  HET_HAN: "Đã hết hạn",
+  DA_KHOA: "Đã khóa",
+  NHAP_SAU_HAN: "Được nhập sau hạn",
+};
+const gradeReasonNames = {
+  KHONG_CO_QUYEN_NHAP_DIEM: "Bạn không được phân quyền nhập loại điểm này",
+  CHUA_CHON_DOT_NHAP_DIEM: "Chọn một đợt nhập điểm để sửa",
+  COT_DIEM_KHONG_THUOC_DOT: "Cột điểm không nằm trong đợt đang chọn",
+  DOT_NHAP_DIEM_DA_KHOA: "Đợt nhập điểm đã bị khóa",
+  DOT_NHAP_DIEM_CHUA_BAT_DAU: "Chưa đến thời gian nhập điểm",
+  DOT_NHAP_DIEM_HET_HAN: "Đợt nhập điểm đã hết hạn",
+  COT_DIEM_DA_KHOA: "Cột điểm đã bị khóa",
+  CHUA_DANG_KY_HOC_MON: "Học sinh chưa đăng ký môn học này",
+  HOC_SINH_KHONG_DUOC_NHAP_DIEM: "Học sinh được miễn hoặc không học môn này",
+  DIEM_THUOC_LOP_CU: "Điểm thuộc lớp trước đó, chỉ xem",
+};
+const gradeReason = (code) => gradeReasonNames[code] || code || "Chỉ xem";
+
 views.grades = async () => {
   const courses = await api("so-diem/phan-cong?maHocKy=" + termId);
   const courseSelect = remember(
@@ -118,27 +143,73 @@ views.grades = async () => {
   const periods = await api(
     "so-diem/dot-nhap-diem?maMonLopHocKy=" + state.course,
   );
+  const allGrades = "ALL";
   const controls = bar(
     courseSelect,
     remember(
       "period",
-      periods.map((x) => [x.maDinhDanh, x.ten]),
+      [
+        [allGrades, "Tất cả cột điểm · chỉ xem"],
+        ...periods.map((period) => [
+          period.maDinhDanh,
+          `${period.ten} · ${gradePeriodStatusNames[period.trangThai] || period.trangThai} · ${date(period.ngayBatDau)}–${date(period.ngayKetThuc)}`,
+        ]),
+      ],
       "Đợt nhập điểm",
     ),
   );
-  if (!periods.length)
-    return controls + empty("Chưa có đợt nhập điểm phù hợp cho môn này.");
-  const data = await api(
-    "so-diem?maMonLopHocKy=" + state.course + "&maDotNhapDiem=" + state.period,
+  const selectedPeriod = periods.find((x) => x.maDinhDanh == state.period);
+  const periodQuery =
+    state.period === allGrades ? "" : "&maDotNhapDiem=" + state.period;
+  const data = await api("so-diem?maMonLopHocKy=" + state.course + periodQuery);
+  const allowedTypes = course.danhSachLoaiDiemDuocNhap || [];
+  const allowedColumns = selectedPeriod
+    ? data.danhSachCotDiem
+        .filter((column) =>
+          selectedPeriod.danhSachCotDiemDuocNhap.includes(column.maCotDiem),
+        )
+        .map((column) => column.maNghiepVu)
+    : [];
+  const statusText = selectedPeriod
+    ? gradePeriodStatusNames[selectedPeriod.trangThai] || selectedPeriod.trangThai
+    : "Chỉ xem toàn bộ điểm";
+  const conditionPanel = panel(
+    "Phân công và điều kiện nhập điểm",
+    grid(
+      ["Thông tin", "Chi tiết"],
+      [
+        ["Nhiệm vụ", "Giáo viên bộ môn · " + e(course.tenMonHoc)],
+        ["Lớp / học kỳ", e(course.tenLop) + " · Học kỳ " + data.soThuTuHocKy],
+        [
+          "Loại điểm được nhập",
+          allowedTypes.map((type) => gradeTypeNames[type] || type).join(", ") || "Chỉ xem",
+        ],
+        [
+          "Đợt và thời gian",
+          selectedPeriod
+            ? `${e(selectedPeriod.ten)} · ${e(statusText)} · ${date(selectedPeriod.ngayBatDau)}–${date(selectedPeriod.ngayKetThuc)}${selectedPeriod.choPhepNhapSauHan ? " · Cho phép nhập sau hạn" : ""}`
+            : "Đang xem tất cả cột điểm; chọn một đợt để xem điều kiện nhập và sửa điểm.",
+        ],
+        [
+          "Cột thuộc đợt",
+          selectedPeriod
+            ? allowedColumns.map(e).join(", ") || "Không có cột được nhập"
+            : "Tất cả cột của môn",
+        ],
+      ],
+    ),
   );
   const editable = [];
   function gradeCell(s, c) {
     const mark = s.danhSachDiem.find((x) => x.maCotDiem === c.maCotDiem);
     const value = mark?.diemSo ?? mark?.ketQuaDatHoacChuaDat ?? "";
-    if (!mark?.duocPhepSua || !c.duocPhepSua)
-      return `<span title="${e(mark?.lyDoKhongDuocSua || c.lyDoKhongDuocSua)}">${e(value || value === 0 ? value : "—")} ${icon("LockKeyhole")}</span>`;
+    if (!mark?.duocPhepSua || !c.duocPhepSua) {
+      const reason = mark?.lyDoKhongDuocSua || c.lyDoKhongDuocSua;
+      const showReason = reason && reason !== "CHUA_CHON_DOT_NHAP_DIEM";
+      return `<span title="${e(gradeReason(reason))}">${e(value || value === 0 ? value : "—")} ${icon("LockKeyhole")}${showReason ? `<small class="d-block">${e(gradeReason(reason))}</small>` : ""}</span>`;
+    }
     const i = editable.length;
-    editable.push({ mark, value });
+    editable.push({ mark, value, column: c, inputId: "mark" + i });
     const attrs = `id="mark${i}" aria-label="${e(s.hoTen + " " + c.maNghiepVu)}"`;
     const input = numeric
       ? `<input class="form-control" ${attrs} type="number" min="0" max="10" step=".1" value="${e(value)}">`
@@ -182,16 +253,82 @@ views.grades = async () => {
   }
   const columns = data.danhSachCotDiem;
   const table = grid(
-    ["Học sinh", ...columns.map((x) => e(x.maNghiepVu))],
+    [
+      "Học sinh",
+      ...columns.map((column) => {
+        const stateLabel = column.dangKhoa
+          ? "Đã khóa"
+          : selectedPeriod && column.duocPhepSua
+            ? "Được phép nhập"
+            : selectedPeriod && column.lyDoKhongDuocSua
+              ? gradeReason(column.lyDoKhongDuocSua)
+              : gradeTypeNames[column.loai] || column.loai;
+        return `${e(column.maNghiepVu)}<small class="d-block">${e(stateLabel)}</small>`;
+      }),
+    ],
     data.danhSachHocSinh.map((s) => [
       e(s.hoTen) + "<p>" + e(s.maNghiepVuHocSinh || s.maNghiepVu) + "</p>",
       ...columns.map((c) => gradeCell(s, c)),
     ]),
   );
+  const editableColumns = [
+    ...new Map(
+      editable.map(({ column }) => [
+        column.maCotDiem,
+        [column.maCotDiem, column.maNghiepVu],
+      ]),
+    ).values(),
+  ];
+  function applyCommonGrade() {
+    const valueInput = $("bulkValue");
+    if (!valueInput.reportValidity()) return;
+    const columnId = $("bulkColumn").value;
+    const targets = editable.filter((item) => item.column.maCotDiem == columnId);
+    if (!targets.length) return notify("Không có ô nào được phép sửa trong cột này.");
+    targets.forEach((item) => {
+      $(item.inputId).value = valueInput.value;
+    });
+    const columnName =
+      editableColumns.find(([id]) => id == columnId)?.[1] || "đã chọn";
+    notify(
+      `Đã áp dụng điểm ${valueInput.value} cho ${targets.length} học sinh ở cột ${columnName}. Các ô không được phép sửa được giữ nguyên.`,
+    );
+  }
+  const commonGradeEntry = editableColumns.length
+    ? panel(
+        "Nhập nhanh điểm giống nhau",
+        bar(
+          select("Cột điểm", "bulkColumn", editableColumns, null, 'id="bulkColumn"'),
+          numeric
+            ? field(
+                "Điểm chung",
+                "bulkValue",
+                "number",
+                "",
+                'id="bulkValue" required min="0" max="10" step="0.1"',
+              )
+            : select(
+                "Kết quả chung",
+                "bulkValue",
+                [
+                  ["", "Chọn kết quả"],
+                  ["D", "Đạt"],
+                  ["CD", "Chưa đạt"],
+                ],
+                "",
+                'id="bulkValue" required',
+              ),
+          action("Áp dụng cho học sinh đủ điều kiện", applyCommonGrade),
+        ) +
+          '<p class="text-muted mb-0">Chỉ điền vào các ô giáo viên được phép sửa; ô bị khóa hoặc không đủ điều kiện sẽ không bị thay đổi.</p>',
+      )
+    : "";
   return (
     controls +
+    conditionPanel +
+    commonGradeEntry +
     panel(
-      course.tenMonHoc + " · " + course.tenLop,
+      "Sổ điểm · " + course.tenLop + " · " + course.tenMonHoc,
       table,
       editable.length ? primary("Lưu điểm", submit) : pill("Chỉ xem", false),
     )
@@ -204,11 +341,68 @@ const ratings = [
   ["D", "Đạt"],
   ["CD", "Chưa đạt"],
 ];
+
+function conductResult(subject) {
+  if (!subject) return "—";
+  if (subject.trangThai === "MG") return "Miễn học";
+  if (subject.trangThai === "KH") return "Không học";
+  if (subject.trangThai !== "ACTIVE") return "Chưa đăng ký";
+  if (subject.trungBinh != null)
+    return `<strong class="conduct-average">${Number(subject.trungBinh).toFixed(1).replace(".", ",")}</strong>`;
+  if (subject.ketQua) return subject.ketQua === "D" ? "Đạt" : "Chưa đạt";
+  const numeric = subject.hinhThuc === "NUMBER";
+  const label = numeric ? "Chưa đủ điểm" : "Chưa đủ đánh giá";
+  const reason = numeric ? "Chưa đủ điểm để tính trung bình" : label;
+  const hint = subject.thieu.length
+    ? reason + " · Thiếu " + subject.thieu.join(", ")
+    : "Chưa có đủ dữ liệu đánh giá môn này";
+  return `<span class="conduct-missing" title="${e(hint)}" aria-label="${e(hint)}">${label}</span>`;
+}
+
+function conductDetails(student) {
+  const subjects = student.results || [];
+  const labels = subjects.flatMap((m) => m.chiTiet.map((c) => c.cot));
+  const columns = [...new Set(labels)].sort((a, b) => {
+    const order = (key) => key.startsWith("TX") ? 1 : key.startsWith("GK") ? 2 : 3;
+    return order(a) - order(b) || a.localeCompare(b, "vi", { numeric: true });
+  });
+  const rows = subjects.map((m) => {
+    const marks = new Map(m.chiTiet.map((c) => [c.cot, c.giaTri]));
+    const notes = m.chiTiet.filter((c) => c.ghiChu)
+      .map((c) => e(c.cot + " · " + c.ghiChu));
+    const missing = m.trangThai === "ACTIVE" && m.thieu.length
+      ? `<small class="d-block">Thiếu ${e(m.thieu.join(", "))}</small>`
+      : "";
+    return [
+      e(m.tenMon),
+      ...columns.map((column) => {
+        if (!marks.has(column)) return "—";
+        const value = marks.get(column);
+        if (value == null)
+          return m.trangThai === "ACTIVE" ? '<span class="conduct-missing">Thiếu</span>' : "—";
+        if (m.hinhThuc === "LEVEL") return value === "D" ? "Đạt" : "Chưa đạt";
+        return e(value.replace(".", ","));
+      }),
+      conductResult(m) + missing,
+      notes.join("<br>") || "—",
+    ];
+  });
+  dialog(
+    `${student.name} · ${student.code}`,
+    '<div class="conduct-details">' +
+      grid(["Môn học", ...columns.map(e), "TB / Kết quả", "Ghi chú"], rows) +
+      "</div>",
+  );
+}
+
 views.conduct = async () => {
-  const controls = bar(homerooms());
+  const room = homerooms();
   const scope = { classId, termId };
-  const { items, locks } = await api("conduct?" + new URLSearchParams(scope));
-  function submit() {
+  const query = new URLSearchParams(scope);
+  const { items, locks, hocKy } = await api("conduct?" + query);
+  const closed = today() > yearData().ends;
+  const subjects = items[0]?.results || [];
+  function changes() {
     const updates = [];
     items.forEach((s, i) => {
       const rating = $("rating" + i).value,
@@ -220,25 +414,47 @@ views.conduct = async () => {
         change.comment = comment;
       if ("rating" in change || "comment" in change) updates.push(change);
     });
-    return saveRows("conduct", "PATCH", scope, updates);
+    return updates;
+  }
+  function submit() {
+    return saveRows("conduct", "PATCH", scope, changes());
+  }
+  function exportReport() {
+    if (changes().length)
+      return notify("Hãy lưu đánh giá vừa chỉnh sửa trước khi xuất Excel.");
+    const name = `RenLuyen-${hocKy.tenLop}-HK${hocKy.thuTu}-${hocKy.namHoc}.xlsx`;
+    return download("conduct/report.xlsx?" + query, name);
   }
   return (
-    controls +
+    bar(room, items.length ? primary("Xuất Excel", exportReport, "Download") : "") +
+    '<div class="conduct-class">' +
     panel(
       "Đánh giá của giáo viên chủ nhiệm",
+      '<div class="conduct-guide"><strong>Trung bình môn = (Tổng điểm TX + 2 × GK + 3 × CK) / (Số cột TX + 5)</strong>' +
+        '<span>Mỗi môn cần đủ các điểm TX, giữa kỳ và cuối kỳ. Chọn “Chi tiết” để xem điểm còn thiếu.</span></div>' +
       grid(
-        ["Học sinh", "Buổi nghỉ", "Điểm đã ghi", "Mức rèn luyện", "Nhận xét"],
+        [
+          "Học sinh",
+          "Buổi nghỉ",
+          ...subjects.map((m) => e(m.tenMon)),
+          "Mức rèn luyện",
+          "Nhận xét",
+        ],
         items.map((s, i) => [
-          e(s.name) + "<p>" + e(s.code) + "</p>",
+          e(s.name) + "<small>" + e(s.code) + "</small>" +
+            (subjects.length ? action("Chi tiết", () => conductDetails(s)) : ""),
           s.absences,
-          e(s.results || "—"),
-          `<select class="form-select" aria-label="Mức ${e(s.name)}" id="rating${i}" ${locks.rating ? "disabled" : ""}>${options(s.rating ? ratings : [["", "Chọn mức"], ...ratings], s.rating)}</select>`,
-          `<textarea class="form-control" aria-label="Nhận xét ${e(s.name)}" id="comment${i}" maxlength="2000" ${locks.comment ? "disabled" : ""}>${e(s.comment)}</textarea>`,
+          ...subjects.map((subject) =>
+            conductResult(s.results.find((m) => m.monId === subject.monId)),
+          ),
+          `<select class="form-select" aria-label="Mức ${e(s.name)}" id="rating${i}" ${closed || locks.rating ? "disabled" : ""}>${options(s.rating ? ratings : [["", "Chọn mức"], ...ratings], s.rating)}</select>`,
+          `<textarea class="form-control" aria-label="Nhận xét ${e(s.name)}" id="comment${i}" maxlength="2000" ${closed || locks.comment ? "disabled" : ""}>${e(s.comment)}</textarea>`,
         ]),
       ),
-      locks.rating && locks.comment
+      closed || (locks.rating && locks.comment)
         ? pill("Đã khóa", false)
         : primary("Lưu đánh giá", submit),
-    )
+    ) +
+    "</div>"
   );
 };

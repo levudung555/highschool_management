@@ -16,6 +16,55 @@ public class DiemDanhDaoImpl implements DiemDanhDao {
     private final JdbcTemplate jdbc;
 
     @Override
+    public Optional<KhoangNamHoc> khoangNamHoc(long namHocId) {
+        return jdbc.query(
+                        "SELECT ngay_bat_dau, ngay_ket_thuc FROM nam_hoc WHERE ma_dinh_danh = ? FOR UPDATE",
+                        (rs, row) ->
+                                new KhoangNamHoc(
+                                        rs.getObject("ngay_bat_dau", LocalDate.class),
+                                        rs.getObject("ngay_ket_thuc", LocalDate.class)),
+                        namHocId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
+    public List<Long> lopTheoNamHoc(long namHocId) {
+        return jdbc.queryForList(
+                "SELECT ma_dinh_danh FROM lop_hoc WHERE ma_nam_hoc=? ORDER BY ten",
+                Long.class,
+                namHocId);
+    }
+
+    @Override
+    public List<BuoiKeHoach> layKeHoach(long namHocId) {
+        return jdbc.query("""
+                SELECT b.ma_lop, b.ngay_diem_danh, b.buoi_hoc, b.tinh_vao_chuyen_can_ca_nam
+                FROM buoi_diem_danh b
+                JOIN lop_hoc l ON l.ma_dinh_danh = b.ma_lop
+                WHERE l.ma_nam_hoc = ?
+                """, (rs, row) -> new BuoiKeHoach(rs.getLong("ma_lop"),
+                rs.getObject("ngay_diem_danh", LocalDate.class), rs.getString("buoi_hoc"),
+                rs.getBoolean("tinh_vao_chuyen_can_ca_nam")), namHocId);
+    }
+
+    @Override
+    public void taoCacBuoi(List<BuoiKeHoach> cacBuoi) {
+        if (cacBuoi.isEmpty()) return;
+
+        jdbc.batchUpdate("""
+                INSERT INTO buoi_diem_danh
+                    (ma_lop, ngay_diem_danh, buoi_hoc, tinh_vao_chuyen_can_ca_nam)
+                VALUES (?, ?, ?, ?)
+                """, cacBuoi, 500, (statement, buoi) -> {
+            statement.setLong(1, buoi.lopId());
+            statement.setObject(2, buoi.ngay());
+            statement.setString(3, buoi.buoiHoc());
+            statement.setBoolean(4, buoi.tinhChuyenCan());
+        });
+    }
+
+    @Override
     public Optional<HocKy> timHocKy(long lop, LocalDate ngay, boolean khoa) {
         // Khóa lớp khi lưu để UC05 không chuyển học sinh giữa lúc kiểm tra và ghi.
         String sql = """

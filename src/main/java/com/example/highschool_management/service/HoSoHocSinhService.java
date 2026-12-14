@@ -10,7 +10,7 @@ import java.util.List;
 public interface HoSoHocSinhService {
     TrangKetQua<KetQuaTim> tim(BoLoc loc, int page, int size, String user);
     HoSoHocSinhResponse xem(long id, Long yearId, String user);
-    HocSinh sua(long id, SuaHocSinhRequest request, String user);
+    HocSinh sua(long id, long yearId, SuaHocSinhRequest request, String user);
     ChuyenLop chuyen(ChuyenLopRequest request, String key, String user);
     List<DangKy> xemDangKy(long id, long termId, String user);
     List<DangKy> luuDangKy(long id, DangKyMonRequest request, String user);

@@ -98,11 +98,11 @@ function confirmPreview(title, html, path, body, allowed = true) {
 const reasonField = () => field("Lý do", "reason");
 function stats(data) {
   return (
-    '<div class="row g-3 mb-4">' +
+    '<div class="stats-grid">' +
     data
       .map(
         ([label, count], i) =>
-          `<div class="col-6 col-xl-3"><div class="stat">${e(label)}<strong>${number(count)}</strong><img alt="" src="ui/card${i}.svg"></div></div>`,
+          `<div class="stat stat-tone-${i % 4}">${e(label)}<strong>${number(count)}</strong><img alt="" src="ui/card${i % 4}.svg"></div>`,
       )
       .join("") +
     "</div>"
@@ -164,17 +164,32 @@ views.home = async () => {
       ),
     );
   } else {
+    const term = terms.find((item) => item.id == termId);
+    const termRange = term
+      ? `${date(term.starts)} – ${date(term.ends)}`
+      : "Chưa có thời gian học kỳ";
     counts = [
       ["Lớp phụ trách", new Set(teacher.map((x) => x.classId)).size],
       ["Chủ nhiệm", teacher.filter((x) => !x.subject).length],
-      ["Lớp bộ môn", teacher.filter((x) => x.subject).length],
+      ["Phân công bộ môn", teacher.filter((x) => x.subject).length],
       ["Học kỳ", terms.length],
     ];
     detail = panel(
-      "Phân công của tôi",
+      "Phân công của tôi · Học kỳ " + (term?.num || "—"),
       grid(
-        ["Lớp", "Nhiệm vụ"],
-        teacher.map((x) => [e(x.name), e(x.subject || "Chủ nhiệm")]),
+        ["Lớp", "Vai trò / môn phụ trách", "Thời gian áp dụng"],
+        teacher.map((x) => {
+          const room = classes.find((item) => item.id == x.classId);
+          return [
+            e(x.name) + (room ? " · Khối " + room.grade : ""),
+            e(
+              x.subject
+                ? "Giáo viên bộ môn · " + x.subject
+                : "Giáo viên chủ nhiệm",
+            ),
+            termRange,
+          ];
+        }),
       ),
     );
   }

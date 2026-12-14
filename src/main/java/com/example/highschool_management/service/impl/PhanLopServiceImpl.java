@@ -10,6 +10,7 @@ import com.example.highschool_management.dto.response.PhanLopResponse.KetQua;
 import com.example.highschool_management.dto.response.PhanLopResponse.ThanhVien;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.PhanLopService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,6 +35,7 @@ public class PhanLopServiceImpl implements PhanLopService {
     private final PhanLopDao dao;
     private final HocKyDao hocKyDao;
     private final ObjectMapper json;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Value("${jwt.signer-key}")
     private String khoaKy;
@@ -44,6 +46,7 @@ public class PhanLopServiceImpl implements PhanLopService {
     @Transactional
     public void capNhatDiem(long id, CapNhatDiemRequest request, String user) {
         long actor = giaoVu(user, true);
+        namHocWriteGuard.kiemTraHoSoNam(id);
         var hs = dao.hoSo(List.of(id), true).get(id);
         if (hs == null || !hs.daTiepNhan() || hs.daXepLop()) {
             throw new LoiNamHoc(409, "NOT_WAITING", "studentYearId", "Chỉ sửa điểm cho hồ sơ đang chờ phân lớp");
@@ -65,6 +68,7 @@ public class PhanLopServiceImpl implements PhanLopService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public KetQua xacNhan(PhanLopRequest request, String key, String user) {
+        namHocWriteGuard.kiemTraNamHoc(request.yearId());
         if (key == null || key.isBlank() || key.length() > 255) {
             throw new LoiNamHoc(422, "INVALID_KEY", "Idempotency-Key", "Cần khóa yêu cầu từ 1 đến 255 ký tự");
         }
@@ -104,6 +108,7 @@ public class PhanLopServiceImpl implements PhanLopService {
         // Mọi lần xác nhận cùng năm lấy khóa theo cùng thứ tự: năm, lớp, hồ sơ.
         var nam = hocKyDao.timKhoangNgayNamHoc(req.yearId(), khoa)
                 .orElseThrow(() -> new LoiNamHoc(404, "YEAR_NOT_FOUND", "yearId", "Không tìm thấy năm học"));
+        namHocWriteGuard.kiemTraNamHoc(req.yearId());
         kiemTraNgay(req.starts(), nam, "starts");
         List<Long> ids = req.tuDong() ? req.classIds() : List.of(req.classId());
         var lop = dao.lop(ids, khoa);

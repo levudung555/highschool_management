@@ -9,6 +9,7 @@ import com.example.highschool_management.dto.response.KhoaDiemDanhResponse;
 import com.example.highschool_management.dto.response.PhieuDiemDanhResponse;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.DiemDanhService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,6 +34,7 @@ public class DiemDanhServiceImpl implements DiemDanhService {
     private final PhanLopDao phanLopDao;
     private final ObjectMapper json;
     private final Clock dongHo;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     private record PhamVi(long taiKhoan, DiemDanhDao.HocKy ky, DiemDanhDao.Buoi buoi) {}
     private record ThayDoi(long studentYearId, String before, String after, int version) {}
@@ -90,6 +92,9 @@ public class DiemDanhServiceImpl implements DiemDanhService {
             }
             return new LoiNamHoc(422, "DATE_OUTSIDE_TERM", "day", "Ngày chọn nằm ngoài học kỳ của lớp");
         });
+        if (khoa) {
+            namHocWriteGuard.kiemTraHocKy(ky.id());
+        }
         long actor = dao.timGiaoVienChuNhiem(user, lop, ky.id(), khoa).orElseThrow(() ->
                 new LoiNamHoc(403, "FORBIDDEN", "classId", "Cần giáo viên chủ nhiệm đang hoạt động của lớp trong kỳ"));
         return new PhamVi(actor, ky, timBuoi(lop, ngay, buoi, khoa));
@@ -133,6 +138,9 @@ public class DiemDanhServiceImpl implements DiemDanhService {
     @Transactional
     public KhoaDiemDanhResponse capNhatKhoa(KhoaDiemDanhRequest request, String user) {
         long actor = giaoVu(user, true);
+        var ky = dao.timHocKy(request.classId(), request.day(), true).orElseThrow(() ->
+                new LoiNamHoc(422, "DATE_OUTSIDE_TERM", "day", "Ngày chọn nằm ngoài học kỳ của lớp"));
+        namHocWriteGuard.kiemTraHocKy(ky.id());
         var buoi = timBuoi(request.classId(), request.day(), request.shift(), true);
         LocalDate homNay = LocalDate.now(dongHo);
         if (!request.day().isBefore(homNay)) {

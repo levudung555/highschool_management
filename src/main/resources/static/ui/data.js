@@ -1,4 +1,14 @@
 let token = sessionStorage.getItem("school.token");
+const apiBaseUrl =
+  window.API_BASE_URL ||
+  (location.port === "63342"
+    ? `${location.protocol}//${location.hostname}:8081/highschool_management/`
+    : new URL("./", location.href).href);
+
+function apiUrl(path) {
+  return new URL(path, apiBaseUrl).href;
+}
+
 function normalizeKeys(value) {
   if (Array.isArray(value)) return value.map(normalizeKeys);
   if (!value || typeof value !== "object") return value;
@@ -12,7 +22,7 @@ function normalizeKeys(value) {
 async function request(path, method = "GET", body, headers = {}) {
   const multipart = body instanceof FormData;
   const session = token;
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method,
     headers: {
       ...headers,
@@ -75,7 +85,7 @@ async function download(path, name) {
 const loadStudents = (year) => list("students?yearId=" + year);
 async function saveStudent(year, v, s) {
   if (s)
-    return api("students/" + s.studentId, "PATCH", {
+    return api("students/" + s.studentId + "?yearId=" + year, "PATCH", {
       name: v.name,
       birth: v.birth,
       contact: v.contact,

@@ -47,11 +47,9 @@ public class QuyenNhapDiemServiceImpl implements QuyenNhapDiemService {
         if (scope == null) return false;
         TaiKhoan account = account();
         if (account.getVaiTro().equals("TEACHER")) {
-            return loai == LoaiCotDiem.TX
-                    && dao.phanCongGiangDay(account.getMaCanBo(), maMonLopHocKy);
+            return dao.phanCongGiangDay(account.getMaCanBo(), maMonLopHocKy);
         }
-        return account.getVaiTro().equals("OFFICE")
-                && (loai == LoaiCotDiem.GK || loai == LoaiCotDiem.CK);
+        return false;
     }
 
     @Override

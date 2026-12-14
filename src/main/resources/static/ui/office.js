@@ -8,6 +8,112 @@ function toggleAll(name) {
     boxes.forEach((x) => (x.checked = value));
   });
 }
+views.attendancePlan = async () => {
+  const year = years.find((item) => item.id == currentYear);
+  if (!year) return empty("Chọn năm học để lập kế hoạch điểm danh.");
+  if (!classes.length) return empty("Năm học chưa có lớp để lập kế hoạch điểm danh.");
+
+  const weekdays = [
+    [1, "Thứ 2"],
+    [2, "Thứ 3"],
+    [3, "Thứ 4"],
+    [4, "Thứ 5"],
+    [5, "Thứ 6"],
+    [6, "Thứ 7"],
+  ];
+  const shifts = [
+    ["AM", "Buổi sáng"],
+    ["PM", "Buổi chiều"],
+  ];
+
+  async function createPlan() {
+    const body = {
+      yearId: +currentYear,
+      classIds: checked("attendanceClass"),
+      weekdays: checked("attendanceWeekday").map(Number),
+      shifts: Array.from(
+        document.querySelectorAll('input[name="attendanceShift"]:checked'),
+        (input) => input.value,
+      ),
+      excludedDays: state.attendanceExcludedDays || [],
+    };
+    if (!body.classIds.length) throw Error("Chọn ít nhất một lớp.");
+    if (!body.weekdays.length) throw Error("Chọn ít nhất một ngày trong tuần.");
+    if (!body.shifts.length) throw Error("Chọn ít nhất một buổi.");
+
+    const result = await api("attendance/schedule", "POST", body);
+    await renderPage();
+    notify(
+      `Đã tạo ${number(result.createdCount)} buổi mới; ${number(result.existingCount)} buổi đã tồn tại được giữ nguyên.`,
+    );
+  }
+
+  function addExcludedDay() {
+    const day = $("attendanceExcludedDay").value;
+    if (!day) throw Error("Chọn ngày nghỉ cần bỏ qua.");
+    if (day < year.starts || day > year.ends)
+      throw Error("Ngày nghỉ phải nằm trong khoảng năm học.");
+    state.attendanceExcludedDays = [
+      ...new Set([...(state.attendanceExcludedDays || []), day]),
+    ].sort();
+    return renderPage();
+  }
+
+  function removeExcludedDay(day) {
+    state.attendanceExcludedDays = (state.attendanceExcludedDays || []).filter(
+      (item) => item !== day,
+    );
+    return renderPage();
+  }
+
+  const excludedDays = state.attendanceExcludedDays || [];
+
+  return (
+    panel(
+      "Khoảng thời gian",
+      `<div class="attendance-plan-range"><span>Năm học ${e(year.code)}</span><strong>${date(year.starts)} – ${date(year.ends)}</strong></div><p class="attendance-plan-hint">Ngày bắt đầu và kết thúc được tính vào kế hoạch nếu trùng ngày học đã chọn.</p>`,
+    ) +
+    panel(
+      "Ngày học và buổi học",
+      `<div class="attendance-plan-options">${weekdays.map(([id, label]) => check("attendanceWeekday", id, label, true)).join("")}${shifts.map(([id, label]) => check("attendanceShift", id, label, true)).join("")}</div>
+       <p class="attendance-plan-hint">Mỗi buổi có phiếu điểm danh riêng. Mỗi lớp chỉ tính chuyên cần một buổi mỗi ngày. Khi tạo mới cả hai buổi, hệ thống tính buổi sáng. Khi bổ sung lịch, hệ thống giữ buổi đang được tính.</p>`,
+    ) +
+    panel(
+      "Ngày nghỉ cần bỏ qua",
+      '<div class="attendance-plan-exclusions">' +
+        bar(
+          field("Ngày nghỉ", "excludedDay", "date", "", 'id="attendanceExcludedDay"'),
+          action("Thêm ngày nghỉ", addExcludedDay),
+          ...excludedDays.map(
+            (day) =>
+              `<span class="tag amber">${date(day)}</span>${action("Bỏ", () => removeExcludedDay(day), "light")}`,
+          ),
+        ) +
+        '<p class="attendance-plan-hint">Ngày nghỉ trong danh sách sẽ không tạo buổi và không tính vào chuyên cần.</p>' +
+        '</div>',
+    ) +
+    panel(
+      "Lớp áp dụng",
+      bar(toggleAll("attendanceClass")) +
+        grid(
+          ["Chọn", "Lớp", "Khối"],
+          classes.map((room) => [
+            check("attendanceClass", room.id, "", true),
+            e(room.name),
+            room.grade,
+          ]),
+        ),
+      primary("Tạo kế hoạch điểm danh", () =>
+        dialog(
+          "Tạo kế hoạch điểm danh",
+          `<p>Tạo buổi từ ${date(year.starts)} đến ${date(year.ends)} theo các ngày, buổi và lớp đã chọn. Buổi đã có sẽ được giữ nguyên.</p>`,
+          "Tạo kế hoạch",
+          createPlan,
+        ),
+      ),
+    )
+  );
+};
 // UC03
 views.intake = async () => {
   const path = "nam-hoc/" + currentYear;

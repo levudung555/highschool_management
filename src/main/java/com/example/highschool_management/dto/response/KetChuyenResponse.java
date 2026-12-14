@@ -6,7 +6,7 @@ import java.util.List;
 public record KetChuyenResponse(long sourceClassId, long targetYearId, LocalDate starts,
                                 List<Dong> items, String previewToken) {
     public record HocSinh(long studentYearId, String code, String name, String decision,
-                          Long summaryId, Long rolloverId, Integer version, Long targetClassId,
+                          Long summaryId, String summaryStatus, Long rolloverId, Integer version, Long targetClassId,
                           boolean needsReview) {}
 
     public record Dong(long studentYearId, String code, String name, String decision,

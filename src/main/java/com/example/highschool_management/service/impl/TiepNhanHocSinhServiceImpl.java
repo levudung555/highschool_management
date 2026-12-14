@@ -7,6 +7,7 @@ import com.example.highschool_management.dto.response.HocSinhTraCuuResponse;
 import com.example.highschool_management.dto.response.TiepNhanHocSinhResponse;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.TiepNhanHocSinhService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import java.math.BigDecimal;
 @PreAuthorize("hasRole('OFFICE')")
 public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
     private final TiepNhanHocSinhDao tiepNhanHocSinhDao;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     @Transactional(readOnly = true)
@@ -42,6 +44,7 @@ public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
     public TiepNhanHocSinhResponse tiepNhanTheoId(long maNamHoc, long maHocSinh, BigDecimal diem, String tenDangNhap) {
         long maTaiKhoan = layMaGiaoVu(tenDangNhap);
         kiemTraNamHoc(maNamHoc);
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
         var hs = tiepNhanHocSinhDao.khoaHocSinhTheoId(maHocSinh)
                 .orElseThrow(() -> new LoiNamHoc(404, "STUDENT_NOT_FOUND", "maHocSinh",
                         "Không tìm thấy học sinh có ID " + maHocSinh));
@@ -53,6 +56,7 @@ public class TiepNhanHocSinhServiceImpl implements TiepNhanHocSinhService {
             long maNamHoc, TiepNhanHocSinhRequest request, String tenDangNhap){
         long maTaiKhoan = layMaGiaoVu(tenDangNhap);
         kiemTraNamHoc(maNamHoc);
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
 
         String ma = kiemTraMaNghiepVu(request.maNghiepVu());
         String hoTen = chuanHoaHoTen(request.hoTen());

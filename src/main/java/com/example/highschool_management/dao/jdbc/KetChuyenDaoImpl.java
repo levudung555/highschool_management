@@ -43,10 +43,12 @@ public class KetChuyenDaoImpl implements KetChuyenDao {
 
     @Override
     public List<Nguon> danhSachNguon(long lop, Nam nam, Long namDich, boolean khoa) {
-        // Lấy danh sách vào ngày cuối năm. Giữ cả học sinh chưa có FINAL để báo lỗi từng dòng.
+        // Đọc bản chốt gần nhất, kể cả bản cũ, để tra cứu lịch sử năm học.
+        // Việc thực hiện kết chuyển vẫn yêu cầu trạng thái FINAL ở bước kiểm tra.
         String sql = """
                 SELECT h.ma_dinh_danh AS ho_so, h.ma_hoc_sinh, s.ma_nghiep_vu, s.ho_ten, h.trang_thai,
-                       g.ma_dinh_danh AS tong_hop, g.phien_ban AS ban_chot, g.quyet_dinh_cuoi_nam,
+                       g.ma_dinh_danh AS tong_hop, g.phien_ban AS ban_chot,
+                       g.trang_thai AS trang_thai_tong_hop, g.quyet_dinh_cuoi_nam,
                        d.ma_dinh_danh AS ho_so_dich, r.ma_dinh_danh AS ket_chuyen,
                        r.phien_ban AS ban_ket_chuyen, r.ma_lop_dich,
                        (r.ma_dinh_danh IS NOT NULL AND
@@ -54,8 +56,16 @@ public class KetChuyenDaoImpl implements KetChuyenDao {
                 FROM lich_su_xep_lop x
                 JOIN ho_so_hoc_sinh_theo_nam h ON h.ma_dinh_danh = x.ma_ho_so_hoc_sinh_theo_nam
                 JOIN hoc_sinh s ON s.ma_dinh_danh = h.ma_hoc_sinh
-                LEFT JOIN ket_qua_tong_hop g ON g.ma_ho_so_hoc_sinh_theo_nam = h.ma_dinh_danh
-                     AND g.ma_lop = x.ma_lop AND g.giai_doan_tong_hop = 'YEAR' AND g.trang_thai = 'FINAL'
+                LEFT JOIN ket_qua_tong_hop g ON g.ma_dinh_danh = (
+                     SELECT g2.ma_dinh_danh
+                     FROM ket_qua_tong_hop g2
+                     WHERE g2.ma_ho_so_hoc_sinh_theo_nam = h.ma_dinh_danh
+                       AND g2.ma_lop = x.ma_lop
+                       AND g2.giai_doan_tong_hop = 'YEAR'
+                       AND g2.trang_thai IN ('FINAL', 'STALE')
+                     ORDER BY g2.lan_tong_hop DESC, g2.ma_dinh_danh DESC
+                     LIMIT 1
+                )
                 LEFT JOIN ket_chuyen_nam_hoc r ON r.ma_ho_so_nam_nguon = h.ma_dinh_danh AND r.trang_thai = 'APPLIED'
                 LEFT JOIN ho_so_hoc_sinh_theo_nam d ON d.ma_hoc_sinh = h.ma_hoc_sinh AND d.ma_nam_hoc = ?
                 WHERE x.ma_lop = ? AND h.ma_nam_hoc = ? AND x.ngay_bat_dau <= ?
@@ -65,10 +75,41 @@ public class KetChuyenDaoImpl implements KetChuyenDao {
         return jdbc.query(sql + (khoa ? " FOR UPDATE" : ""), (rs, i) -> new Nguon(
                 rs.getLong("ho_so"), rs.getLong("ma_hoc_sinh"), rs.getString("ma_nghiep_vu"),
                 rs.getString("ho_ten"), rs.getString("trang_thai"), rs.getObject("tong_hop", Long.class),
-                rs.getObject("ban_chot", Integer.class), rs.getString("quyet_dinh_cuoi_nam"),
+                rs.getObject("ban_chot", Integer.class), rs.getString("trang_thai_tong_hop"),
+                rs.getString("quyet_dinh_cuoi_nam"),
                 rs.getObject("ho_so_dich", Long.class), rs.getObject("ket_chuyen", Long.class),
                 rs.getObject("ban_ket_chuyen", Integer.class), rs.getObject("ma_lop_dich", Long.class),
                 rs.getBoolean("doi_chieu")), namDich, lop, nam.id(), nam.ketThuc(), nam.ketThuc());
+    }
+
+    @Override
+    public List<KetChuyenLichSu> danhSachKetChuyenDaApDung(long lop, Nam nam) {
+        String sql = """
+                SELECT h.ma_dinh_danh AS ho_so, s.ma_nghiep_vu, s.ho_ten,
+                       g.ma_dinh_danh AS tong_hop, g.trang_thai AS trang_thai_tong_hop,
+                       g.quyet_dinh_cuoi_nam, r.ma_dinh_danh AS ket_chuyen,
+                       r.phien_ban AS ban_ket_chuyen, r.ma_lop_dich,
+                       (g.trang_thai <> 'FINAL' OR hien_tai.ma_dinh_danh IS NULL
+                           OR hien_tai.ma_dinh_danh <> r.ma_ket_qua_tong_hop) AS doi_chieu
+                FROM ket_chuyen_nam_hoc r
+                JOIN ket_qua_tong_hop g ON g.ma_dinh_danh = r.ma_ket_qua_tong_hop
+                JOIN ho_so_hoc_sinh_theo_nam h ON h.ma_dinh_danh = r.ma_ho_so_nam_nguon
+                JOIN hoc_sinh s ON s.ma_dinh_danh = h.ma_hoc_sinh
+                LEFT JOIN ket_qua_tong_hop hien_tai
+                    ON hien_tai.ma_ho_so_hoc_sinh_theo_nam = h.ma_dinh_danh
+                   AND hien_tai.ma_lop = g.ma_lop
+                   AND hien_tai.giai_doan_tong_hop = 'YEAR'
+                   AND hien_tai.trang_thai = 'FINAL'
+                WHERE g.ma_lop = ? AND h.ma_nam_hoc = ?
+                  AND g.giai_doan_tong_hop = 'YEAR' AND r.trang_thai = 'APPLIED'
+                ORDER BY s.ho_ten, s.ma_nghiep_vu
+                """;
+        return jdbc.query(sql, (rs, i) -> new KetChuyenLichSu(
+                rs.getLong("ho_so"), rs.getString("ma_nghiep_vu"), rs.getString("ho_ten"),
+                rs.getObject("tong_hop", Long.class), rs.getString("trang_thai_tong_hop"),
+                rs.getString("quyet_dinh_cuoi_nam"), rs.getObject("ket_chuyen", Long.class),
+                rs.getObject("ban_ket_chuyen", Integer.class), rs.getObject("ma_lop_dich", Long.class),
+                rs.getBoolean("doi_chieu")), lop, nam.id());
     }
 
     @Override

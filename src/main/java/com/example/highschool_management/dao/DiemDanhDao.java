@@ -9,7 +9,13 @@ import java.util.Optional;
 public interface DiemDanhDao {
     record HocKy(long id, int thuTu) {}
     record Buoi(long id, boolean tinhChuyenCan, LocalDate ngayMoKhoa, int phienBan) {}
+    record KhoangNamHoc(LocalDate ngayBatDau, LocalDate ngayKetThuc) {}
+    record BuoiKeHoach(long lopId, LocalDate ngay, String buoiHoc, boolean tinhChuyenCan) {}
 
+    Optional<KhoangNamHoc> khoangNamHoc(long namHocId);
+    List<Long> lopTheoNamHoc(long namHocId);
+    List<BuoiKeHoach> layKeHoach(long namHocId);
+    void taoCacBuoi(List<BuoiKeHoach> cacBuoi);
     Optional<HocKy> timHocKy(long lop, LocalDate ngay, boolean khoa);
     Optional<Long> timGiaoVienChuNhiem(String user, long lop, long ky, boolean khoa);
     Optional<Buoi> timBuoi(long lop, LocalDate ngay, String buoi, boolean khoa);

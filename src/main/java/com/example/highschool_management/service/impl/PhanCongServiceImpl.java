@@ -9,6 +9,7 @@ import com.example.highschool_management.dto.response.KetQuaPhanCong;
 import com.example.highschool_management.dto.response.PhanCongResponse;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.PhanCongService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class PhanCongServiceImpl implements PhanCongService {
     private final PhanCongDao phanCongDao;
     private final CauHinhMonLopDao cauHinhMonLopDao;
     private final ObjectMapper objectMapper;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     @Transactional(readOnly = true)
@@ -49,6 +51,7 @@ public class PhanCongServiceImpl implements PhanCongService {
             String tenDangNhap){
         long actorId = layNguoiThucHien(tenDangNhap);
 
+        namHocWriteGuard.kiemTraHocKy(request.termId());
         kiemTraLopVaKy(classId, request.termId(), true);
 
         kiemTraCanBo(request.staffId(), "staffId");
@@ -129,6 +132,7 @@ public class PhanCongServiceImpl implements PhanCongService {
                     "Môn học không thuộc học kỳ với mã định danh: " + monLop.termId()
             );
         }
+        namHocWriteGuard.kiemTraHocKy(monLop.termId());
         if(monLop.version() != request.version()){
             throw loiPhienBan();
         }

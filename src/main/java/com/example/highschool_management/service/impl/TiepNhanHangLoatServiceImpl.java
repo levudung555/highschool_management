@@ -9,6 +9,7 @@ import com.example.highschool_management.dto.response.TiepNhanHocSinhResponse;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.TiepNhanHangLoatService;
 import com.example.highschool_management.service.TiepNhanHocSinhService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import com.example.highschool_management.utils.HocSinhExcel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +29,7 @@ public class TiepNhanHangLoatServiceImpl implements TiepNhanHangLoatService {
     private final TiepNhanHocSinhDao dao;
     private final TiepNhanHocSinhService tiepNhan;
     private final HocSinhExcel excel;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     public byte[] taiFileMau(String tenDangNhap) {
@@ -93,6 +95,7 @@ public class TiepNhanHangLoatServiceImpl implements TiepNhanHangLoatService {
         if (!dao.tonTaiNamHoc(maNamHoc)) {
             throw new LoiNamHoc(404, "SCHOOL_YEAR_NOT_FOUND", "maNamHoc", "Không tìm thấy năm học");
         }
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
     }
 
     private void kiemTraGiaoVu(String tenDangNhap) {

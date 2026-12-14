@@ -11,6 +11,7 @@ import com.example.highschool_management.dto.response.TrangKetQua;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.model.LopHoc;
 import com.example.highschool_management.service.LopHocService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -21,17 +22,21 @@ public class LopHocServiceImpl implements LopHocService {
     private final LopHocDao lopHocDao;
     private final HocKyDao hocKyDao;
     private final PhanLopDao phanLopDao;
+    private final NamHocWriteGuard namHocWriteGuard;
 
-    public LopHocServiceImpl(LopHocDao lopHocDao, HocKyDao hocKyDao, PhanLopDao phanLopDao) {
+    public LopHocServiceImpl(LopHocDao lopHocDao, HocKyDao hocKyDao, PhanLopDao phanLopDao,
+                             NamHocWriteGuard namHocWriteGuard) {
         this.lopHocDao = lopHocDao;
         this.hocKyDao = hocKyDao;
         this.phanLopDao = phanLopDao;
+        this.namHocWriteGuard = namHocWriteGuard;
     }
 
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void suaSiSo(int maNamHoc, int maLop, int siSo, int version) {
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
         var nam = hocKyDao.timKhoangNgayNamHoc(maNamHoc, true)
                 .orElseThrow(() -> new LoiNamHoc(404, "YEAR_NOT_FOUND", "yearId", "Không tìm thấy năm học"));
         long id = maLop;
@@ -86,6 +91,7 @@ public class LopHocServiceImpl implements LopHocService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public KetQuaTao tao(int maNamHoc, TaoLopHocRequest request){
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
         kiemTraNamHoc(maNamHoc, true);
         LopHoc lopHoc = new LopHoc();
         lopHoc.setMa_nam_hoc(maNamHoc);

@@ -14,6 +14,7 @@ import com.example.highschool_management.mapper.DotNhapDiemMapper;
 import com.example.highschool_management.model.DotNhapDiem;
 import com.example.highschool_management.service.DieuKienNhapDiemService;
 import com.example.highschool_management.service.DotNhapDiemService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import com.example.highschool_management.validator.DotNhapDiemValidator;
 import java.time.*;
 import java.util.*;
@@ -35,10 +36,12 @@ public class DotNhapDiemServiceImpl implements DotNhapDiemService, DieuKienNhapD
     private final DotNhapDiemValidator validator;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     public DotNhapDiemResponse taoDotNhapDiem(CreateDotNhapDiemRequest request) {
         long maHocKy = request.getMaHocKy();
+        namHocWriteGuard.kiemTraHocKy(maHocKy);
         if (!dotNhapDiemDao.hocKyTonTai(maHocKy))
             throw new AppException(ErrorCode.HOC_KY_NOT_FOUND);
         String ten = validator.ten(request.getTen());
@@ -124,6 +127,7 @@ public class DotNhapDiemServiceImpl implements DotNhapDiemService, DieuKienNhapD
                 dotNhapDiemDao
                         .timTheoId(id, true)
                         .orElseThrow(() -> new AppException(ErrorCode.DOT_NHAP_DIEM_NOT_FOUND));
+        namHocWriteGuard.kiemTraHocKy(d.getMa_hoc_ky());
         kiemTraPhienBan(d, request.getPhienBan());
         List<Long> cu = dotNhapDiemDao.layIdCotDiem(id);
         Map<String, Object> truoc = snapshot(d, cu);
@@ -160,6 +164,7 @@ public class DotNhapDiemServiceImpl implements DotNhapDiemService, DieuKienNhapD
                 dotNhapDiemDao
                         .timTheoId(id, true)
                         .orElseThrow(() -> new AppException(ErrorCode.DOT_NHAP_DIEM_NOT_FOUND));
+        namHocWriteGuard.kiemTraHocKy(d.getMa_hoc_ky());
         kiemTraPhienBan(d, request.getPhienBan());
         if (request.getLyDo() == null || request.getLyDo().trim().isEmpty())
             throw new AppException(ErrorCode.LY_DO_KHONG_HOP_LE);

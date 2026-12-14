@@ -8,6 +8,7 @@ import com.example.highschool_management.dto.response.TrangKetQua;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.model.HocKy;
 import com.example.highschool_management.service.HocKyService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -19,9 +20,11 @@ import java.util.List;
 @Service
 public class HocKyServiceImpl implements HocKyService {
     private final HocKyDao hocKyDao;
+    private final NamHocWriteGuard namHocWriteGuard;
 
-    public HocKyServiceImpl(HocKyDao hocKyDao) {
+    public HocKyServiceImpl(HocKyDao hocKyDao, NamHocWriteGuard namHocWriteGuard) {
         this.hocKyDao = hocKyDao;
+        this.namHocWriteGuard = namHocWriteGuard;
     }
 
 
@@ -61,6 +64,7 @@ public class HocKyServiceImpl implements HocKyService {
     @Transactional
     public KetQuaTao tao(int maNamHoc, TaoHocKyRequest request) {
         var nam = layNamHoc(maNamHoc, true);
+        namHocWriteGuard.kiemTraNamHoc(maNamHoc);
 
         if (!request.starts().isBefore(request.ends())) {
             throw new LoiNamHoc(422, "INVALID_DATE_RANGE", "ends",

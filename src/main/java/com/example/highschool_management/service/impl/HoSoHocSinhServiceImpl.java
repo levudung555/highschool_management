@@ -10,6 +10,7 @@ import com.example.highschool_management.dto.response.HoSoHocSinhResponse.*;
 import com.example.highschool_management.dto.response.TrangKetQua;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.HoSoHocSinhService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class HoSoHocSinhServiceImpl implements HoSoHocSinhService {
     private final PhanLopDao lop;
     private final XuLyChuyenLop xuLy;
     private final ObjectMapper json;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     private long giaoVu(String user, boolean khoa) {
         return lop.giaoVu(user, khoa).orElseThrow(() ->
@@ -58,8 +60,9 @@ public class HoSoHocSinhServiceImpl implements HoSoHocSinhService {
 
     @Override
     @Transactional
-    public HocSinh sua(long id, SuaHocSinhRequest request, String user) {
+    public HocSinh sua(long id, long yearId, SuaHocSinhRequest request, String user) {
         long actor = giaoVu(user, true);
+        namHocWriteGuard.kiemTraHocSinhTrongNam(id, yearId);
         HocSinh cu = hocSinh(id, true);
         if (cu.version() != request.version()) throw loiPhienBan("version");
         String ten = request.name() == null ? cu.name() : request.name().strip();
@@ -80,6 +83,7 @@ public class HoSoHocSinhServiceImpl implements HoSoHocSinhService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChuyenLop chuyen(ChuyenLopRequest request, String key, String user) {
+        namHocWriteGuard.kiemTraHoSoNam(request.studentYearId());
         return xuLy.thucHien(request, key, giaoVu(user, true));
     }
 
@@ -99,6 +103,7 @@ public class HoSoHocSinhServiceImpl implements HoSoHocSinhService {
     public List<DangKy> luuDangKy(long id, DangKyMonRequest request, String user) {
         long actor = giaoVu(user, true);
         long ky = request.termId();
+        namHocWriteGuard.kiemTraHocKy(ky);
         var hocKy = timKy(id, ky, true);
         if (!"ACTIVE".equals(hocKy.trangThai())) {
             throw new LoiNamHoc(409, "INACTIVE_STUDENT_YEAR", "id", "Hồ sơ năm không hoạt động");

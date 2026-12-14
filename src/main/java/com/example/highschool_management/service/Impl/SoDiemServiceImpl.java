@@ -34,6 +34,7 @@ public class SoDiemServiceImpl implements SoDiemService {
     private final SoDiemValidator validator;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final NamHocWriteGuard namHocWriteGuard;
     @Transactional(readOnly = true)
     @Override
     public SoDiemResponse laySoDiem(LocSoDiemRequest request) {
@@ -195,8 +196,11 @@ public class SoDiemServiceImpl implements SoDiemService {
                                 mapper.toPhanCong(
                                         p,
                                         office
-                                                ? List.of(LoaiCotDiem.GK, LoaiCotDiem.CK)
-                                                : List.of(LoaiCotDiem.TX)))
+                                                        ? List.of()
+                                                        : List.of(
+                                                                LoaiCotDiem.TX,
+                                                                LoaiCotDiem.GK,
+                                                                LoaiCotDiem.CK)))
                 .toList();
     }
 
@@ -313,6 +317,7 @@ public class SoDiemServiceImpl implements SoDiemService {
         }
         validator.kiemTraYeuCau(request);
         SoDiemDao.PhamVi scope = scope(request.getMaMonLopHocKy());
+        namHocWriteGuard.kiemTraHocKy(scope.maHocKy());
         if (!dao.dotThuocHocKy(request.getMaDotNhapDiem(), scope.maHocKy())) {
             throw new AppException(ErrorCode.DOT_NHAP_DIEM_SAI_HOC_KY);
         }

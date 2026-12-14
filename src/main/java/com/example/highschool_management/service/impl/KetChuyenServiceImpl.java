@@ -11,6 +11,7 @@ import com.example.highschool_management.dto.response.KetChuyenResponse.*;
 import com.example.highschool_management.exception.LoiKetChuyen;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.KetChuyenService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -39,6 +40,7 @@ public class KetChuyenServiceImpl implements KetChuyenService {
     private final PhanLopDao lopDao;
     private final ObjectMapper json;
     private final Clock dongHo;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Value("${jwt.signer-key}")
     private String khoaKy;
@@ -51,9 +53,16 @@ public class KetChuyenServiceImpl implements KetChuyenService {
         giaoVu(user, false);
         var lop = lopNguon(sourceClassId);
         var nam = namNguon(lop, false);
+        if (LocalDate.now(dongHo).isAfter(nam.ketThuc())) {
+            return dao.danhSachKetChuyenDaApDung(lop.id(), nam).stream()
+                    .map(h -> new HocSinh(h.hoSo(), h.ma(), h.ten(), h.quyetDinh(), h.tongHop(),
+                            h.trangThaiTongHop(), h.ketChuyen(), h.phienBanKetChuyen(),
+                            h.lopDich(), h.canDoiChieu()))
+                    .toList();
+        }
         return dao.danhSachNguon(lop.id(), nam, null, false).stream()
                 .map(h -> new HocSinh(h.hoSo(), h.ma(), h.ten(), h.quyetDinh(), h.tongHop(),
-                        h.ketChuyen(), h.phienBanKetChuyen(), h.lopDich(), h.canDoiChieu()))
+                        h.trangThaiTongHop(), h.ketChuyen(), h.phienBanKetChuyen(), h.lopDich(), h.canDoiChieu()))
                 .toList();
     }
 
@@ -66,6 +75,7 @@ public class KetChuyenServiceImpl implements KetChuyenService {
     private KeHoach lapKeHoach(KetChuyenRequest req, long actor, boolean khoa) {
         var nguon = lopNguon(req.sourceClassId());
         var nam = namNguon(nguon, khoa);
+        namHocWriteGuard.kiemTraNamHoc(nam.id());
         var dich = dao.namKeTiep(nam.ketThuc(), khoa).orElseThrow(() ->
                 new LoiNamHoc(409, "NOT_NEXT_YEAR", "targetYearId", "Chưa khai báo năm học kế tiếp"));
         PhuongAnKetChuyen.kiemTraNam(nam, dich, req, LocalDate.now(dongHo));
@@ -98,6 +108,7 @@ public class KetChuyenServiceImpl implements KetChuyenService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public KetQua xacNhan(KetChuyenRequest req, String key, String user) {
+        namHocWriteGuard.kiemTraLop(req.sourceClassId());
         if (key == null || key.isBlank() || key.length() > 255) {
             throw new LoiNamHoc(422, "INVALID_KEY", "Idempotency-Key", "Cần khóa yêu cầu từ 1 đến 255 ký tự");
         }
@@ -153,6 +164,7 @@ public class KetChuyenServiceImpl implements KetChuyenService {
     public DaHuy huy(long id, HuyKetChuyenRequest req, String user) {
         long actor = giaoVu(user, true);
         var banDau = suKien(id, false);
+        namHocWriteGuard.kiemTraHoSoNam(banDau.hoSoNguon());
         // Cùng khóa lớp đích với UC05 và UC06 trước khi kiểm tra dữ liệu phát sinh.
         lopDao.lop(List.of(banDau.lopDich()), true);
         var sk = suKien(id, true);

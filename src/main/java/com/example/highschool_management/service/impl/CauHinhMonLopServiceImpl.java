@@ -8,6 +8,7 @@ import com.example.highschool_management.dto.response.CotMauResponse;
 import com.example.highschool_management.dto.response.KetQuaLuuCotMau;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.CauHinhMonLopService;
+import com.example.highschool_management.service.NamHocWriteGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import java.util.Set;
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
     private final CauHinhMonLopDao dao;
+    private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,6 +37,7 @@ public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public KetQuaLuuCotMau luuCotMau(long termId, long subjectId, String code, LuuCotMauRequest request){
+        namHocWriteGuard.kiemTraHocKy(termId);
         String maCot = code.strip();
         if(maCot.isEmpty() || maCot.length() > 255){
             throw new LoiNamHoc(422, "INVALID_SLOT_CODE", "code",
@@ -71,6 +74,7 @@ public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CauHinhMonLopResponse luuCauHinhLop(long classId, CauHinhMonLopRequest request){
         long termId = request.termId();
+        namHocWriteGuard.kiemTraHocKy(termId);
         var lop = kiemTraLopVaKy(classId, termId, true);
 
         if(lop.version() != request.version()){
