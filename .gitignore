@@ -4,6 +4,23 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### Local settings and credentials ###
+.env
+.env.*
+!.env.example
+/config/application-dev.yaml
+/config/application-local.*
+
+### Runtime files and analysis results ###
+*.log
+*.hprof
+.scannerwork/
+.sonar/
+
+### OS files ###
+.DS_Store
+Thumbs.db
+
 ### STS ###
 .apt_generated
 .classpath

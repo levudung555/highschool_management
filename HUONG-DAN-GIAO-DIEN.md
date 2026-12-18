@@ -2,10 +2,12 @@
 
 ## Chạy tại máy phát triển
 
-1. Dùng JDK 21 và MySQL có sẵn cấu trúc dữ liệu của dự án, bao gồm các bảng và cột cho UC04, UC05, UC06 và UC11. Kiểm tra các tệp trong `database/` trước khi áp dụng thay đổi. Một số tệp chỉ chứa truy vấn kiểm tra.
-2. Cấu hình môi trường trong IntelliJ cho `HighschoolManagementApplication`. Cấu hình dev mặc định trỏ đến `jdbc:mysql://localhost:3306/quan_ly_hoc_sinh_thpt`. Có thể ghi đè bằng `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Dùng cùng cơ sở dữ liệu cho đăng nhập và nghiệp vụ.
-3. Cấu hình `JWT_SIGNER_KEY` (khóa ngẫu nhiên riêng, tối thiểu 64 byte cho HS512), `JWT_VALID_DURATION` và `JWT_REFRESHABLE_DURATION` tính bằng giây, cùng `ADMIN_PASSWORD`. Không đưa mật khẩu hoặc khóa thật vào Git. Trình khởi tạo chỉ tạo `admin` khi chưa tồn tại, không đổi mật khẩu tài khoản hiện có.
+1. Dùng JDK 21 và MySQL có sẵn cấu trúc dữ liệu của dự án.
+2. Trong cấu hình chạy `HighschoolManagementApplication` của IntelliJ, đặt `DB_URL` trỏ đến cơ sở dữ liệu của bạn, ví dụ `jdbc:mysql://localhost:3306/quan_ly_hoc_sinh_thpt`. Đặt `DB_USERNAME` và `DB_PASSWORD` cho tài khoản MySQL.
+3. Đặt `JWT_SIGNER_KEY` (khóa ngẫu nhiên riêng, tối thiểu 64 byte cho HS512) và `ADMIN_PASSWORD` (mật khẩu khởi tạo tài khoản `admin`). Ứng dụng giữ nguyên mật khẩu của tài khoản đã tồn tại. Có thể điều chỉnh `JWT_VALID_DURATION` và `JWT_REFRESHABLE_DURATION` theo giây. Không đưa mật khẩu hoặc khóa thật vào Git.
 4. Khởi động lại ứng dụng từ IntelliJ hoặc chạy `.\mvnw.cmd spring-boot:run` trong PowerShell đã có các biến trên. Mở [EduFlow tại máy phát triển](http://localhost:8081/highschool_management/). Trang web và API dùng cùng máy chủ. Bootstrap, biểu tượng và font đều được phục vụ tại chỗ.
+
+Khi chạy với cấu hình `dev` từ thư mục gốc dự án, bạn cũng có thể lưu riêng `spring.datasource.password` và `app.admin.mat-khau` trong `config/application-dev.yaml`. Git bỏ qua tệp này.
 
 ## Trình tự kiểm tra
 

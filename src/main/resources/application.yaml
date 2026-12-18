@@ -27,4 +27,4 @@ jwt:
 app:
   admin:
     ten-dang-nhap: admin
-    mat-khau: ${ADMIN_PASSWORD:ChangeMe@123}
+    mat-khau: ${ADMIN_PASSWORD}

@@ -1,0 +1,7 @@
+jwt:
+  signer-key: test-only-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+app:
+  admin:
+    ten-dang-nhap: test-admin
+    mat-khau: test-only
