@@ -101,11 +101,13 @@ class SoDiemVaRenLuyenTest {
     }
 
     @Test
-    @DisplayName("TC19 – Tạo đợt và kiểm tra giáo viên chọn được cột GK đã gán")
+    @DisplayName("TC19 – Tạo đợt nhập điểm và liên kết cột thường xuyên TX1")
     void tc19TaoDot() {
         dangNhap("admin");
+        var tx1 = new SoDiemDao.Cot(1, 31, "TX1_MH01_19", "TX", false);
+        var cotDaChon = List.of(tx1.maCotDiem());
         when(dotDao.hocKyTonTai(19)).thenReturn(true);
-        when(dotDao.layIdCotDiemTheoDanhSach(List.of(3L))).thenReturn(List.of(3L));
+        when(dotDao.layIdCotDiemTheoDanhSach(cotDaChon)).thenReturn(cotDaChon);
         when(dotDao.tao(any()))
                 .thenAnswer(
                         call -> {
@@ -115,15 +117,20 @@ class SoDiemVaRenLuyenTest {
                         });
         var req = new CreateDotNhapDiemRequest();
         req.setMaHocKy(19L);
-        req.setTen("Giữa kỳ 1");
+        req.setTen("Điểm thường xuyên lần 1");
         req.setNgayBatDau(ngay);
         req.setNgayKetThuc(ngay.plusDays(3));
-        req.setDanhSachCotDiem(List.of(3L));
+        req.setDanhSachCotDiem(cotDaChon);
         var moi = dot.taoDotNhapDiem(req);
-        verify(dotDao).themCotDiem(5, List.of(3L));
+        verify(dotDao).themCotDiem(5, cotDaChon);
+        assertEquals(19L, moi.maHocKy());
+        assertEquals("Điểm thường xuyên lần 1", moi.ten());
+        assertEquals(cotDaChon, moi.danhSachCotDiem());
         assertEquals(TrangThaiDotNhapDiem.DANG_MO, moi.trangThai());
 
         giaoVienToan();
+        var giuaKy = new SoDiemDao.Cot(3, 33, "GK_MH01_19", "GK", false);
+        when(dao.layCotDiem(15)).thenReturn(List.of(tx1, giuaKy));
         when(dao.layDotNhapDiem(19))
                 .thenReturn(
                         List.of(
@@ -140,7 +147,7 @@ class SoDiemVaRenLuyenTest {
         var ds = so.layDotNhapDiemPhuHop(loc);
         assertEquals(1, ds.size());
         assertEquals(5L, ds.getFirst().getMaDinhDanh());
-        assertEquals(List.of(3L), ds.getFirst().getDanhSachCotDiemDuocNhap());
+        assertEquals(cotDaChon, ds.getFirst().getDanhSachCotDiemDuocNhap());
     }
 
     private LuuDiemRequest nhap(String giaTri, int phienBan) {

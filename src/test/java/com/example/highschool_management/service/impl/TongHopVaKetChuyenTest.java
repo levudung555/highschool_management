@@ -2,12 +2,16 @@ package com.example.highschool_management.service.impl;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.example.highschool_management.controller.KetChuyenController;
+import com.example.highschool_management.controller.TongHopController;
 import com.example.highschool_management.dao.*;
+import com.example.highschool_management.dao.jdbc.KetChuyenDaoImpl;
 import com.example.highschool_management.dto.request.*;
 import com.example.highschool_management.dto.response.*;
 import com.example.highschool_management.enums.GiaiDoanTongHop;
-import com.example.highschool_management.enums.TrangThaiTongHop;
 import com.example.highschool_management.exception.*;
 import com.example.highschool_management.model.TaiKhoan;
 import com.example.highschool_management.service.*;
@@ -19,11 +23,14 @@ import java.util.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
 class TongHopVaKetChuyenTest {
@@ -147,10 +154,11 @@ class TongHopVaKetChuyenTest {
     }
 
     @Test
-    @DisplayName("TC26 – Chốt học kỳ đủ điểm và rèn luyện")
-    void tc26ChotHocKy() {
+    @DisplayName("TC26 – Kiểm tra điều kiện chốt học kỳ khi thiếu đánh giá rèn luyện")
+    void tc26ChotHocKy() throws Exception {
         SecurityContextHolder.getContext()
-                .setAuthentication(new UsernamePasswordAuthenticationToken("gv", "", List.of()));
+                .setAuthentication(new UsernamePasswordAuthenticationToken(
+                        "gv", "", List.of(new SimpleGrantedAuthority("ROLE_OFFICE"))));
         when(tk.findByTenDangNhap("gv"))
                 .thenReturn(
                         Optional.of(
@@ -160,36 +168,46 @@ class TongHopVaKetChuyenTest {
                                         .dangHoatDong(true)
                                         .build()));
         var service = hocKyMot(false);
-        var xem = service.xemTruoc(yeuCauHocKyMot());
-        assertTrue(xem.duocChot());
-        assertNotNull(xem.previewToken());
-        when(repo.luuTongHop(
-                        eq(11L), eq(91L), eq("HK1"), eq(2), eq("FINAL"), anyString(), isNull()))
-                .thenReturn(55L);
+        when(repo.layRenLuyen(List.of(11L), 19, 20)).thenReturn(List.of());
+        var mvc = MockMvcBuilders.standaloneSetup(new TongHopController(service))
+                .setControllerAdvice(new GlobalExceptionHander())
+                .build();
+
+        String hs = "$.result.danh_sach_hoc_sinh[0]";
+        mvc.perform(post("/api/v1/tong-hop/xem-truoc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(yeuCauHocKyMot())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.duoc_phep_chot").value(false))
+                .andExpect(jsonPath("$.result.preview_token").doesNotExist())
+                .andExpect(jsonPath("$.result.so_hoc_sinh_thieu_du_lieu").value(1))
+                .andExpect(jsonPath(hs + ".ma_nghiep_vu_hoc_sinh").value("HS01"))
+                .andExpect(jsonPath(hs + ".du_du_lieu").value(false))
+                .andExpect(jsonPath(hs + ".danh_sach_loi[0].ma_loi").value("THIEU_REN_LUYEN"))
+                .andExpect(jsonPath(hs + ".danh_sach_loi[0].noi_dung")
+                        .value("Thiếu mức rèn luyện bắt buộc"));
+
+        // API không cấp token cho lớp thiếu dữ liệu. Dùng chữ ký thực trong bản nháp
+        // để kiểm tra độc lập bước từ chối chốt kể cả khi chữ ký hợp lệ.
+        var banNhap = ArgumentCaptor.forClass(String.class);
+        verify(repo)
+                .luuTongHop(eq(11L), eq(91L), eq("HK1"), eq(1), eq("DRAFT"),
+                        banNhap.capture(), isNull());
         var req = new ChotTongHopRequest();
         req.setMaLop(91L);
         req.setGiaiDoanTongHop(GiaiDoanTongHop.HK1);
-        req.setPreviewToken(xem.previewToken());
-
-        var kq = service.chot(req, "TC26");
-        assertEquals(1, kq.soLuong());
-        assertEquals(55L, kq.ketQua().getFirst().id());
-        assertEquals(TrangThaiTongHop.FINAL, kq.ketQua().getFirst().trangThai());
-        var banChot = ArgumentCaptor.forClass(String.class);
-        verify(repo)
-                .luuTongHop(
-                        eq(11L),
-                        eq(91L),
-                        eq("HK1"),
-                        eq(2),
-                        eq("FINAL"),
-                        banChot.capture(),
-                        isNull());
-        var data = json.readTree(banChot.getValue());
-        assertEquals("HS01", data.path("ma_nghiep_vu_hoc_sinh").asString());
-        assertEquals("T", data.path("muc_ren_luyen").asString());
-        assertEquals(6, data.path("danh_sach_mon_hoc").size());
-        assertEquals(8.0, data.at("/danh_sach_mon_hoc/0/diem_trung_binh_hk1").asDouble());
+        req.setPreviewToken(json.readTree(banNhap.getValue()).get("source_preview_token").asString());
+        mvc.perform(post("/api/v1/tong-hop/chot")
+                        .header("Idempotency-Key", "TC26")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(req)))
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value(1404))
+                .andExpect(jsonPath("$.message").value("Dữ liệu chưa đủ điều kiện tổng hợp hoặc chốt"));
+        verify(repo, never()).chuyenFinalThanhStale(anyLong(), any());
+        verify(repo, never())
+                .luuTongHop(anyLong(), anyLong(), any(), anyInt(), eq("FINAL"), any(), any());
+        verify(repo, never()).ghiYeuCau(anyLong(), any(), any(), any(), any());
     }
 
     private ResultSet hocSinh(String ma, String ten, String diem) throws SQLException {
@@ -276,7 +294,7 @@ class TongHopVaKetChuyenTest {
         assertEquals(409, loi.getStatus().value());
     }
 
-    // Hai ca này kiểm tra nghiệp vụ sau khi bộ kiểm tra quyền ghi năm nguồn cho phép.
+    // TC29 kiểm tra xem trước sau khi bộ kiểm tra quyền ghi năm nguồn cho phép.
     private KetChuyenServiceImpl chuanBiKetChuyen() {
         var clock =
                 Clock.fixed(Instant.parse("2027-09-06T02:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -328,27 +346,82 @@ class TongHopVaKetChuyenTest {
         verify(lop, never()).xepLop(anyLong(), anyLong(), any(), any());
     }
 
-    @Test
-    @DisplayName("TC30 – Xác nhận kết chuyển và giữ liên kết với hồ sơ năm cũ")
-    void tc30KetChuyen() {
-        var service = chuanBiKetChuyen();
-        when(dao.taoHoSo(1, 11, 31)).thenReturn(22L);
-        when(dao.taoSuKien(31, 22, 55, 101)).thenReturn(77L);
-        var xem = service.xemTruoc(yeuCauChuyen(null), "gv");
-        var kq = service.xacNhan(yeuCauChuyen(xem.previewToken()), "TC30", "gv");
+    private ResultSet dongLichSu(long hoSo, String ma, String ten, long suKien, long lopDich)
+            throws SQLException {
+        var rs = mock(ResultSet.class);
+        when(rs.getLong("ho_so")).thenReturn(hoSo);
+        when(rs.getString("ma_nghiep_vu")).thenReturn(ma);
+        when(rs.getString("ho_ten")).thenReturn(ten);
+        when(rs.getObject("tong_hop", Long.class)).thenReturn(hoSo + 100);
+        when(rs.getString("trang_thai_tong_hop")).thenReturn("FINAL");
+        when(rs.getString("quyet_dinh_cuoi_nam")).thenReturn("PROMOTE");
+        when(rs.getObject("ket_chuyen", Long.class)).thenReturn(suKien);
+        when(rs.getObject("ban_ket_chuyen", Integer.class)).thenReturn(1);
+        when(rs.getObject("ma_lop_dich", Long.class)).thenReturn(lopDich);
+        when(rs.getBoolean("doi_chieu")).thenReturn(false);
+        return rs;
+    }
 
-        assertEquals(List.of(77L), kq.rolloverIds());
-        verify(guard).kiemTraLop(91);
-        verify(dao).taoHoSo(1, 11, 31);
-        verify(dao).taoSuKien(31, 22, 55, 101);
-        verify(lop).xepLop(22, 101, dauNamMoi, "Kết chuyển PROMOTE");
-        verify(dao).dangKyMon(eq(22L), eq(77L), anyList());
-        verify(lop)
-                .ghiNhatKy(
-                        eq(2L),
-                        eq("KET_CHUYEN_NAM_HOC"),
-                        eq(77L),
-                        eq("CREATE"),
-                        contains("\"sourceStudentYearId\":31"));
+    @Test
+    @DisplayName("TC30 – Tra cứu lịch sử kết chuyển")
+    void tc30TraCuuLichSuKetChuyen() throws Exception {
+        var nam = new KetChuyenDao.Nam(9, LocalDate.of(2025, 9, 5), LocalDate.of(2026, 6, 30),
+                LocalDate.of(2025, 9, 5), LocalDate.of(2026, 1, 15));
+        var lopNguon = new PhanLopDao.Lop(82, nam.id(), "10A2", 10, 40);
+        int lop11A2 = 96;
+        int lop11A1 = 95;
+        when(lop.giaoVu("gv", false)).thenReturn(Optional.of(2L));
+        when(lop.lop(List.of(82L), false)).thenReturn(Map.of(82L, lopNguon));
+
+        var jdbc = mock(JdbcTemplate.class);
+        var lichSu = spy(new KetChuyenDaoImpl(jdbc));
+        doReturn(Optional.of(nam)).when(lichSu).namHoc(9L, false);
+        var an = dongLichSu(31, "HS01", "An", 77, lop11A2);
+        var binh = dongLichSu(32, "HS02", "Bình", 78, lop11A1);
+        when(jdbc.query(contains("FROM ket_chuyen_nam_hoc"), any(RowMapper.class), eq(82L), eq(9L)))
+                .thenAnswer(call -> {
+                    RowMapper<?> mapper = call.getArgument(1);
+                    return List.of(mapper.mapRow(an, 0), mapper.mapRow(binh, 1));
+                });
+
+        var clock = Clock.fixed(Instant.parse("2026-12-18T02:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+        var service = new KetChuyenServiceImpl(lichSu, lop, json, clock, guard);
+        var mvc = MockMvcBuilders.standaloneSetup(new KetChuyenController(service)).build();
+        var giaoVu = new UsernamePasswordAuthenticationToken(
+                "gv", "", List.of(new SimpleGrantedAuthority("ROLE_OFFICE")));
+        mvc.perform(get("/api/v1/rollovers")
+                        .param("sourceClassId", Long.toString(lopNguon.id()))
+                        .principal(giaoVu))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].studentYearId").value(31))
+                .andExpect(jsonPath("$[0].code").value("HS01"))
+                .andExpect(jsonPath("$[0].name").value("An"))
+                .andExpect(jsonPath("$[0].rolloverId").value(77))
+                .andExpect(jsonPath("$[0].targetClassId").value(lop11A2))
+                .andExpect(jsonPath("$[0].decision").value("PROMOTE"))
+                .andExpect(jsonPath("$[0].summaryStatus").value("FINAL"))
+                .andExpect(jsonPath("$[0].needsReview").value(false))
+                .andExpect(jsonPath("$[1].studentYearId").value(32))
+                .andExpect(jsonPath("$[1].code").value("HS02"))
+                .andExpect(jsonPath("$[1].name").value("Bình"))
+                .andExpect(jsonPath("$[1].rolloverId").value(78))
+                .andExpect(jsonPath("$[1].targetClassId").value(lop11A1))
+                .andExpect(jsonPath("$[1].decision").value("PROMOTE"))
+                .andExpect(jsonPath("$[1].summaryStatus").value("FINAL"))
+                .andExpect(jsonPath("$[1].needsReview").value(false));
+
+        // Trạng thái APPLIED được lọc trong truy vấn, không phải trường summaryStatus.
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).query(sql.capture(), any(RowMapper.class), eq(82L), eq(9L));
+        assertTrue(sql.getValue().contains("g.ma_lop = ?"));
+        assertTrue(sql.getValue().contains("h.ma_nam_hoc = ?"));
+        assertTrue(sql.getValue().contains("r.trang_thai = 'APPLIED'"));
+        verify(lop).giaoVu("gv", false);
+        verify(lop).lop(List.of(82L), false);
+        verify(lichSu).namHoc(9L, false);
+        verify(lichSu).danhSachKetChuyenDaApDung(82L, nam);
+        verifyNoMoreInteractions(lichSu, lop, jdbc);
+        verifyNoInteractions(guard);
     }
 }

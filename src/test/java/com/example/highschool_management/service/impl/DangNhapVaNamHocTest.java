@@ -56,14 +56,19 @@ class DangNhapVaNamHocTest {
     }
 
     private ResultActions dangNhap(String matKhau, boolean hoatDong) throws Exception {
-        var gv =
+        return dangNhap("giaovu", "OFFICE", matKhau, hoatDong);
+    }
+
+    private ResultActions dangNhap(String ten, String vaiTro, String matKhau, boolean hoatDong)
+            throws Exception {
+        var taiKhoanTest =
                 TaiKhoan.builder()
-                        .tenDangNhap("giaovu")
-                        .vaiTro("OFFICE")
+                        .tenDangNhap(ten)
+                        .vaiTro(vaiTro)
                         .matKhauDaBam(encoder.encode("MatKhauTest"))
                         .dangHoatDong(hoatDong)
                         .build();
-        when(taiKhoan.findByTenDangNhap("giaovu")).thenReturn(Optional.of(gv));
+        when(taiKhoan.findByTenDangNhap(ten)).thenReturn(Optional.of(taiKhoanTest));
         return mvc.perform(
                 post("/auth/token")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -71,29 +76,31 @@ class DangNhapVaNamHocTest {
                                 JsonMapper.builder()
                                         .build()
                                         .writeValueAsBytes(
-                                                new AuthenticationRequest("giaovu", matKhau))));
+                                                new AuthenticationRequest(ten, matKhau))));
     }
 
     @Test
-    @DisplayName("TC01 – Đăng nhập đúng và lấy thông tin giáo vụ bằng JWT")
+    @DisplayName("TC01 – Đăng nhập thành công bằng tài khoản admin")
     void tc01DangNhapDung() throws Exception {
         var body =
-                dangNhap("MatKhauTest", true)
+                dangNhap("admin", "ADMIN", "MatKhauTest", true)
                         .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(1000))
                         .andExpect(jsonPath("$.result.authenticated").value(true))
+                        .andExpect(jsonPath("$.result.token").isNotEmpty())
                         .andReturn()
                         .getResponse()
                         .getContentAsByteArray();
         String token = JsonMapper.builder().build().readTree(body).at("/result/token").asString();
         var rs = mock(ResultSet.class);
-        when(rs.getString(2)).thenReturn("Giáo vụ");
-        when(rs.getString(3)).thenReturn("OFFICE");
-        when(jdbc.queryForObject(contains("FROM tai_khoan"), any(RowMapper.class), eq("giaovu")))
+        when(rs.getString(2)).thenReturn("Quản trị trường");
+        when(rs.getString(3)).thenReturn("ADMIN");
+        when(jdbc.queryForObject(contains("FROM tai_khoan"), any(RowMapper.class), eq("admin")))
                 .thenAnswer(call -> call.<RowMapper<?>>getArgument(1).mapRow(rs, 0));
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.login").value("giaovu"))
-                .andExpect(jsonPath("$.role").value("OFFICE"));
+                .andExpect(jsonPath("$.login").value("admin"))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     @Test
@@ -198,18 +205,27 @@ class DangNhapVaNamHocTest {
     }
 
     @Test
-    @DisplayName("TC06 – Từ chối giáo viên xem và cấp quyền tài khoản")
-    @WithMockUser(username = "GV01", roles = "TEACHER")
+    @DisplayName("TC06 – Từ chối giáo viên truy cập API cột điểm dành cho admin")
     void tc06GioiHanQuyen() throws Exception {
-        mvc.perform(get("/api/v1/accounts")).andExpect(status().isForbidden());
+        var body =
+                dangNhap("GV01", "TEACHER", "MatKhauTest", true)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.result.authenticated").value(true))
+                        .andExpect(jsonPath("$.result.token").isNotEmpty())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsByteArray();
+        String token = JsonMapper.builder().build().readTree(body).at("/result/token").asString();
+
         mvc.perform(
-                        put("/api/v1/accounts/7")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(
-                                        """
-                {"login":"gv01","role":"OFFICE","active":true,"version":1}
-                """))
-                .andExpect(status().isForbidden());
+                        get("/api/v1/cot-diem")
+                                .param("ma_hoc_ky", "19")
+                                .param("loai", "TX")
+                                .header("Authorization", "Bearer " + token))
+                .andExpect(handler().methodName("layDanhSachCotDiem"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(1004))
+                .andExpect(jsonPath("$.result").doesNotExist());
         verifyNoInteractions(jdbc);
     }
 }
