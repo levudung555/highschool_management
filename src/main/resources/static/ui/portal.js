@@ -49,10 +49,11 @@ const grid = (headers, data) =>
   data.length
     ? `<div class="grid-wrap"><table class="grid-list"><thead><tr>${headers.map((x) => "<th>" + x + "</th>").join("")}</tr></thead><tbody>${data.map((row) => "<tr>" + row.map((cell) => "<td>" + (cell ?? "—") + "</td>").join("") + "</tr>").join("")}</tbody></table></div>`
     : empty("Chưa có dữ liệu phù hợp.");
-function action(label, fn, style = "light", symbol = "") {
+function action(label, fn, style = "light", symbol = "", description = "") {
   const id = ++action.index;
   action.handlers.set(id, fn);
-  return `<button type="button" class="btn btn-${style}" data-task="${id}">${symbol ? icon(symbol) : ""}${e(label)}</button>`;
+  const hint = description ? ` title="${e(description)}" aria-label="${e(description)}"` : "";
+  return `<button type="button" class="btn btn-${style}" data-task="${id}"${hint}>${symbol ? icon(symbol) : ""}${e(label)}</button>`;
 }
 action.index = 0;
 action.handlers = new Map();

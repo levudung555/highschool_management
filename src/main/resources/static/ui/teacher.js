@@ -10,6 +10,46 @@ function saveRows(path, method, scope, items) {
   return save(path, method, { ...scope, items });
 }
 // UC06 — chỉ gửi học sinh có thay đổi. Máy chủ kiểm tra ngày và khóa lần nữa khi ghi.
+function attendanceSummaryHtml({ present, excused, unexcused, unmarked }) {
+  function row(tone, label, count, students = []) {
+    const names = students.map(({ name, code }) =>
+      `<span>${e(name)}${code ? ` <small>(${e(code)})</small>` : ""}</span>`
+    ).join("");
+    return `<div class="attendance-row ${tone}">
+      <strong>${label}</strong><b>${count} học sinh</b>
+      ${names ? `<div class="attendance-names">${names}</div>` : ""}
+    </div>`;
+  }
+  return `<div class="attendance-summary">
+    ${row("present", "Có mặt", present)}
+    ${row("excused", "Nghỉ có phép", excused.length, excused)}
+    ${row("unexcused", "Nghỉ không phép", unexcused.length, unexcused)}
+    ${unmarked ? row("unmarked", "Chưa ghi", unmarked) : ""}
+  </div>`;
+}
+
+function summarizeAttendance(items) {
+  const summary = { present: 0, excused: [], unexcused: [], unmarked: 0 };
+  for (const student of items) {
+    if (student.status === "PRESENT") summary.present++;
+    else if (student.status === "P") summary.excused.push(student);
+    else if (student.status === "K") summary.unexcused.push(student);
+    else summary.unmarked++;
+  }
+  return attendanceSummaryHtml(summary);
+}
+
+function refreshAttendanceSummary() {
+  const fields = $("screen").querySelectorAll("[data-attendance-status]");
+  const items = Array.from(fields, (field) => ({
+    status: field.value, name: field.getAttribute("aria-label"), code: field.dataset.code,
+  }));
+  $("attendanceSummary").innerHTML = summarizeAttendance(items);
+}
+$("screen").addEventListener("change", (ev) => {
+  if (ev.target.matches("[data-attendance-status]")) refreshAttendanceSummary();
+});
+
 views.attendanceLock = () => attendance(true);
 views.attendance = () => attendance(false);
 async function attendance(office) {
@@ -82,6 +122,7 @@ async function attendance(office) {
     data.items.forEach((x, i) => {
       if (!$("att" + i).value) $("att" + i).value = "PRESENT";
     });
+    refreshAttendanceSummary();
   }
   return (
     controls +
@@ -90,12 +131,14 @@ async function attendance(office) {
         (data.countsForYear
           ? " · Tính vào chuyên cần cả năm"
           : " · Không tính vào chuyên cần cả năm"),
+      `<div id="attendanceSummary" aria-live="polite">${summarizeAttendance(data.items)}</div>` +
       grid(
         ["Mã", "Học sinh", "Trạng thái"],
         data.items.map((s, i) => [
           e(s.code),
           e(s.name),
-          `<select class="form-select" aria-label="${e(s.name)}" id="att${i}" ${data.readOnly ? "disabled" : ""}>${options(statuses, s.status)}</select>`,
+          `<select class="form-select" aria-label="${e(s.name)}" id="att${i}" data-attendance-status
+            data-code="${e(s.code)}" ${data.readOnly ? "disabled" : ""}>${options(statuses, s.status)}</select>`,
         ]),
       ),
       data.readOnly

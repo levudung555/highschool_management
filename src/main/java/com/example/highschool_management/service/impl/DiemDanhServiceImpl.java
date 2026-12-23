@@ -7,6 +7,7 @@ import com.example.highschool_management.dto.request.DiemDanhRequest;
 import com.example.highschool_management.dto.request.KhoaDiemDanhRequest;
 import com.example.highschool_management.dto.response.KhoaDiemDanhResponse;
 import com.example.highschool_management.dto.response.PhieuDiemDanhResponse;
+import com.example.highschool_management.dto.response.ThongKeDiemDanh;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.DiemDanhService;
 import com.example.highschool_management.service.NamHocWriteGuard;
@@ -20,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,7 +39,8 @@ public class DiemDanhServiceImpl implements DiemDanhService {
     private final NamHocWriteGuard namHocWriteGuard;
 
     private record PhamVi(long taiKhoan, DiemDanhDao.HocKy ky, DiemDanhDao.Buoi buoi) {}
-    private record ThayDoi(long studentYearId, String before, String after, int version) {}
+    private record ThayDoi(long studentYearId, String studentName, String studentCode,
+                           String before, String after, int version, ThongKeDiemDanh attendanceSummary) {}
 
     @Override
     @Transactional(readOnly = true)
@@ -62,6 +65,7 @@ public class DiemDanhServiceImpl implements DiemDanhService {
         }
         var phieu = docPhieu(request.classId(), request.day(), request.shift(), phamVi);
         var hienTai = kiemTraCacDong(request, phieu);
+        var daSua = new ArrayList<DiemDanhRequest.Dong>();
 
         // Chỉ xử lý các dòng gửi lên. Dòng bỏ qua hoặc giữ nguyên không làm cũ tổng hợp.
         for (int i = 0; i < request.items().size(); i++) {
@@ -72,11 +76,23 @@ public class DiemDanhServiceImpl implements DiemDanhService {
             }
             ghiKetQua(phieu.sessionId(), dong, i);
             hoSoDao.danhDauTongHopCu(dong.studentYearId(), phamVi.ky().thuTu(), false);
-            var thayDoi = new ThayDoi(dong.studentYearId(), cu.status(), dong.status(), cu.version() + 1);
+            daSua.add(dong);
+        }
+        if (daSua.isEmpty()) return phieu;
+
+        // Tất cả nhật ký của cùng lần lưu dùng kết quả sau khi đã ghi đủ các dòng.
+        var ketQua = docPhieu(request.classId(), request.day(), request.shift(), phamVi);
+        var lop = phanLopDao.lop(List.of(phieu.classId()), false).get(phieu.classId());
+        var thongKe = ThongKeDiemDanh.tuPhieu(lop == null ? null : lop.ten(),
+                ketQua.day(), ketQua.shift(), ketQua.items());
+        for (var dong : daSua) {
+            var cu = hienTai.get(dong.studentYearId());
+            var thayDoi = new ThayDoi(dong.studentYearId(), cu.name(), cu.code(),
+                    cu.status(), dong.status(), cu.version() + 1, thongKe);
             phanLopDao.ghiNhatKy(phamVi.taiKhoan(), "BUOI_DIEM_DANH", phieu.sessionId(),
                     cu.version() == 0 ? "CREATE" : "UPDATE", json.writeValueAsString(thayDoi));
         }
-        return docPhieu(request.classId(), request.day(), request.shift(), phamVi);
+        return ketQua;
     }
 
     private PhamVi kiemTraPhamVi(long lop, LocalDate ngay, String buoi, String user, boolean khoa) {

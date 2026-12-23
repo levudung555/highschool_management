@@ -20,6 +20,8 @@ public interface CauHinhMonLopDao {
 
     CotMauResponse layHoacTaoCot(long kyId, long monId, String code, String kind);
 
+    List<Long> xoaCotMau(long kyId, long monId, long cotId);
+
     List<LopDangHoc> layLopDangHoc(long kyId, long monId);
 
     List<CauHinhMonLopResponse.Mon> docCauHinh(long lopId, long kyId);

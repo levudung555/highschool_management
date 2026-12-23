@@ -151,7 +151,7 @@ async function chooseYear(year) {
     $("main").inert = false;
   }
 }
-async function start() {
+async function start(session) {
   me = await api("me");
   years = await list("years");
   setYears(years);
@@ -159,22 +159,29 @@ async function start() {
   $("role").textContent = roles[me.role];
   $("avatar").textContent = initials(me.name);
   await chooseYear((years.find(inSession) || years[0])?.id || "");
-  sessionStorage.setItem("school.token", token);
+  assertSession(session);
+  sessionStorage.setItem("school.token", session.token);
   $("login").hidden = true;
   $("portal").hidden = false;
 }
 function endSession() {
-  sessionStorage.removeItem("school.token");
-  token = null;
+  clearSession();
   me = null;
   epoch++;
   location.replace(location.pathname + "?login");
 }
 async function logout() {
+  const session = currentSession;
+  if (!session || session.signingOut) return;
+  session.signingOut = true;
+  clearTimeout(session.timer);
+  sessionStorage.removeItem("school.token");
   try {
-    await request("auth/logout", "POST", { token });
+    // Nếu BE vừa cấp token mới, cần thu hồi đúng token đó.
+    await session.refreshing?.catch(() => {});
+    await request("auth/logout", "POST", { token: session.token });
   } finally {
-    endSession();
+    if (currentSession === session) endSession();
   }
 }
 $("account").onclick = () =>
@@ -220,14 +227,16 @@ async function authenticate(values) {
   $("enter").disabled = true;
   $("loginError").textContent = "";
   try {
-    if (values) token = (await request("auth/token", "POST", values)).token;
+    const token = values
+      ? (await request("auth/token", "POST", values)).token
+      : sessionStorage.getItem("school.token");
     if (!token) throw Error("Tên đăng nhập hoặc mật khẩu không đúng.");
+    currentSession = { token, refreshAt: refreshAt(token) };
     $("password").value = "";
-    await start();
+    await start(currentSession);
   } catch (err) {
-    token = null;
+    clearSession();
     me = null;
-    sessionStorage.removeItem("school.token");
     $("loginError").textContent = err.message;
   } finally {
     $("enter").disabled = false;
@@ -237,4 +246,4 @@ $("signIn").onsubmit = (ev) => {
   ev.preventDefault();
   authenticate(Object.fromEntries(new FormData(ev.target)));
 };
-if (token) authenticate();
+if (sessionStorage.getItem("school.token")) authenticate();

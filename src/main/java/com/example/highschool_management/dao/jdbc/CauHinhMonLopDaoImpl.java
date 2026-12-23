@@ -100,6 +100,66 @@ public class CauHinhMonLopDaoImpl implements CauHinhMonLopDao {
         return new CotMauResponse(id, code, kind);
     }
 
+    @Override
+    public List<Long> xoaCotMau(long kyId, long monId, long cotId) {
+        var cot = jdbcTemplate.queryForList("""
+                SELECT ma_dinh_danh FROM cot_diem
+                WHERE ma_hoc_ky = ? AND ma_mon_hoc = ? AND ma_dinh_danh = ?
+                FOR UPDATE
+                """, Long.class, kyId, monId, cotId);
+        if (cot.isEmpty()) {
+            throw new LoiNamHoc(404, "SLOT_NOT_FOUND", "slotId",
+                    "Không tìm thấy cột điểm của môn trong học kỳ này. Hãy tải lại danh sách.");
+        }
+
+        var cacLop = jdbcTemplate.queryForList("""
+                SELECT m.ma_lop
+                FROM cot_diem_ap_dung_cho_lop a
+                JOIN mon_lop_hoc_ky m ON m.ma_dinh_danh = a.ma_mon_lop_hoc_ky
+                WHERE a.ma_cot_diem = ?
+                ORDER BY m.ma_lop
+                FOR UPDATE
+                """, Long.class, cotId);
+        kiemTraCotTruocKhiXoa(cotId);
+        try {
+            // Cột từng được mở khóa vẫn có thể còn bản ghi trạng thái.
+            jdbcTemplate.update("""
+                    DELETE FROM khoa_cot_diem
+                    WHERE dang_khoa = 0 AND ma_cot_diem_ap_dung_cho_lop IN (
+                        SELECT ma_dinh_danh FROM cot_diem_ap_dung_cho_lop WHERE ma_cot_diem = ?
+                    )
+                    """, cotId);
+            jdbcTemplate.update("DELETE FROM cot_diem_ap_dung_cho_lop WHERE ma_cot_diem = ?", cotId);
+            jdbcTemplate.update("DELETE FROM cot_diem WHERE ma_dinh_danh = ?", cotId);
+        } catch (DataIntegrityViolationException ex) {
+            throw new LoiNamHoc(409, "SLOT_IN_USE", "slotId", "Cột điểm còn dữ liệu liên quan nên không thể xóa.");
+        }
+        return cacLop;
+    }
+
+    private void kiemTraCotTruocKhiXoa(long cotId) {
+        if (jdbcTemplate.queryForObject("SELECT EXISTS(SELECT 1 FROM diem_hoc_sinh WHERE ma_cot_diem = ?)",
+                Boolean.class, cotId)) {
+            throw new LoiNamHoc(409, "SLOT_HAS_MARKS", "slotId",
+                    "Cột đã có điểm hoặc đánh giá của học sinh nên không thể xóa.");
+        }
+        if (jdbcTemplate.queryForObject("SELECT EXISTS(SELECT 1 FROM cot_diem_mo_trong_dot WHERE ma_cot_diem = ?)",
+                Boolean.class, cotId)) {
+            throw new LoiNamHoc(409, "SLOT_IN_PERIOD", "slotId",
+                    "Cột đang thuộc đợt nhập điểm. Hãy gỡ cột khỏi đợt trước khi xóa.");
+        }
+        var trangThaiKhoa = jdbcTemplate.queryForList("""
+                SELECT k.dang_khoa FROM khoa_cot_diem k
+                JOIN cot_diem_ap_dung_cho_lop a ON a.ma_dinh_danh = k.ma_cot_diem_ap_dung_cho_lop
+                WHERE a.ma_cot_diem = ?
+                FOR UPDATE
+                """, Boolean.class, cotId);
+        if (trangThaiKhoa.contains(true)) {
+            throw new LoiNamHoc(409, "SLOT_LOCKED", "slotId",
+                    "Cột đang bị khóa ở ít nhất một lớp. Hãy kiểm tra mục Khóa dữ liệu.");
+        }
+    }
+
     private long themLayId(String sql, Object... thamSo) {
         var khoa = new GeneratedKeyHolder();
 

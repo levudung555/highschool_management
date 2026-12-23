@@ -1,4 +1,4 @@
-let token = sessionStorage.getItem("school.token");
+let currentSession = null;
 const apiBaseUrl =
   window.API_BASE_URL ||
   (location.port === "63342"
@@ -19,19 +19,126 @@ function normalizeKeys(value) {
     ]),
   );
 }
+
+// Chỉ đọc thời gian để lên lịch. Máy chủ vẫn xác thực JWT và kiểm tra quyền.
+function refreshAt(token) {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp, iat } = JSON.parse(atob(payload));
+    if (!Number.isFinite(exp)) return Infinity;
+    // Làm mới trước hạn 60 giây, tối đa 20% thời lượng với token ngắn.
+    const lifetimeMs = Number.isFinite(iat) ? (exp - iat) * 1000 : Infinity;
+    return exp * 1000 - Math.min(60000, lifetimeMs * 0.2);
+  } catch {
+    return Infinity;
+  }
+}
+
+function clearSession() {
+  clearTimeout(currentSession?.timer);
+  currentSession = null;
+  sessionStorage.removeItem("school.token");
+}
+
+function assertSession(session) {
+  if (!session || session !== currentSession || session.signingOut)
+    throw Error("Phiên đăng nhập đã thay đổi.");
+}
+
+function expireSession(session) {
+  assertSession(session);
+  endSession();
+  throw Error("Phiên đã hết hạn. Vui lòng đăng nhập lại.");
+}
+
+// Chỉ lên lịch lại khi có hoạt động, tránh tự gia hạn mãi một tab bỏ quên.
+function scheduleRefresh() {
+  const session = currentSession;
+  if (!session || session.signingOut || session.timer || session.refreshing) return;
+  if (!Number.isFinite(session.refreshAt) || document.hidden) return;
+  session.timer = setTimeout(() => {
+    session.timer = null;
+    if (session !== currentSession || session.signingOut || document.hidden) return;
+    refreshSession(session).catch((err) => {
+      if (session === currentSession && !session.signingOut) notify(err.message);
+    });
+  }, Math.max(0, session.refreshAt - Date.now()));
+}
+document.addEventListener("visibilitychange", scheduleRefresh);
+document.addEventListener("input", scheduleRefresh);
+
+async function renewToken(session) {
+  // BE nhận JWT cũ trong body. Không gửi Bearer cũ qua bộ lọc xác thực.
+  const response = await fetch(apiUrl("auth/refresh"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: session.token }),
+  });
+  const data = await response.json().catch(() => null);
+  if (session !== currentSession) throw Error("Phiên đăng nhập đã thay đổi.");
+  if (response.status >= 500 || response.status === 429)
+    throw Error("Chưa thể làm mới phiên đăng nhập. Vui lòng thử lại.");
+  const result = data?.result;
+  if (!response.ok || result?.authenticated !== true || typeof result.token !== "string" || !result.token)
+    expireSession(session);
+  session.token = result.token;
+  session.refreshAt = refreshAt(session.token);
+  if (!session.signingOut) sessionStorage.setItem("school.token", session.token);
+}
+
+function refreshSession(session) {
+  assertSession(session);
+  if (!session.refreshing) {
+    clearTimeout(session.timer);
+    session.timer = null;
+    session.refreshing = renewToken(session).finally(() => {
+      session.refreshing = null;
+    });
+  }
+  return session.refreshing;
+}
+
+async function sendAuthenticated(url, options, session) {
+  assertSession(session);
+  const renewing = Boolean(session.refreshing) || Date.now() >= session.refreshAt;
+  if (renewing) await refreshSession(session);
+  assertSession(session);
+  scheduleRefresh();
+  const sentToken = session.token;
+  options.headers.Authorization = "Bearer " + sentToken;
+  const response = await fetch(url, options);
+  assertSession(session);
+  if (response.status !== 401) return response;
+
+  // Phản hồi 401 có thể đến muộn khi một yêu cầu khác đã đổi token.
+  if (session.refreshing) {
+    await session.refreshing;
+  } else if (sentToken === session.token) {
+    if (renewing) expireSession(session);
+    await refreshSession(session);
+  }
+  assertSession(session);
+  options.headers.Authorization = "Bearer " + session.token;
+  const retry = await fetch(url, options);
+  assertSession(session);
+  if (retry.status === 401) expireSession(session);
+  return retry;
+}
+
 async function request(path, method = "GET", body, headers = {}) {
   const multipart = body instanceof FormData;
-  const session = token;
-  const response = await fetch(apiUrl(path), {
+  const options = {
     method,
     headers: {
       ...headers,
-      ...(session ? { Authorization: "Bearer " + session } : {}),
       ...(body && !multipart ? { "Content-Type": "application/json" } : {}),
     },
     body: multipart ? body : JSON.stringify(body),
-  });
-  if (session !== token) throw Error("Phiên đăng nhập đã thay đổi.");
+  };
+  const url = apiUrl(path);
+  const response = currentSession && !path.startsWith("auth/")
+    ? await sendAuthenticated(url, options, currentSession)
+    : await fetch(url, options);
   if (
     response.ok &&
     response.headers.get("content-type")?.includes("spreadsheet")
@@ -43,10 +150,6 @@ async function request(path, method = "GET", body, headers = {}) {
     );
   if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
-  if (response.status === 401 && session) {
-    endSession();
-    throw Error("Phiên đã hết hạn. Vui lòng đăng nhập lại.");
-  }
   if (
     !response.ok ||
     (data?.code >= 400 && data.code !== 1000 && !data.result && data.message)

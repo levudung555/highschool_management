@@ -41,6 +41,19 @@ public class TraCuuNhatKyDaoImpl implements TraCuuNhatKyDao {
                 rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7));
     }
 
+    @Override
+    public Optional<BuoiDiemDanh> timBuoiDiemDanh(long id) {
+        String sql = """
+                SELECT b.ma_lop, l.ten, b.ngay_diem_danh, b.buoi_hoc
+                FROM buoi_diem_danh b
+                JOIN lop_hoc l ON l.ma_dinh_danh = b.ma_lop
+                WHERE b.ma_dinh_danh = :id
+                """;
+        return jdbc.query(sql, Map.of("id", id), (rs, i) -> new BuoiDiemDanh(
+                rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getString(4)))
+                .stream().findFirst();
+    }
+
     private LocalDateTime dauNgayUtc(LocalDate day) {
         return day.atStartOfDay(VIET_NAM).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
     }

@@ -1,10 +1,13 @@
 package com.example.highschool_management.service.impl;
 
 import com.example.highschool_management.dao.CauHinhMonLopDao;
+import com.example.highschool_management.dao.DanhMucDao;
+import com.example.highschool_management.dto.request.ApDungCotMauRequest;
 import com.example.highschool_management.dto.request.CauHinhMonLopRequest;
 import com.example.highschool_management.dto.request.LuuCotMauRequest;
 import com.example.highschool_management.dto.response.CauHinhMonLopResponse;
 import com.example.highschool_management.dto.response.CotMauResponse;
+import com.example.highschool_management.dto.response.KetQuaApDungCotMau;
 import com.example.highschool_management.dto.response.KetQuaLuuCotMau;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.CauHinhMonLopService;
@@ -15,9 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -25,6 +28,7 @@ import java.util.Set;
 @PreAuthorize("hasRole('ROLE_ADMIN')")
 public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
     private final CauHinhMonLopDao dao;
+    private final DanhMucDao danhMucDao;
     private final NamHocWriteGuard namHocWriteGuard;
 
     @Override
@@ -34,6 +38,50 @@ public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
         kiemTraMon(subjectId);
         return dao.layMauCot(termId, subjectId);
     }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public KetQuaApDungCotMau apDungCotMau(long termId, ApDungCotMauRequest request) {
+        namHocWriteGuard.kiemTraHocKy(termId);
+        layNamCuaKy(termId, true);
+        int soCotMoi = 0;
+        int soMonCapNhat = 0;
+        Set<Long> lopCapNhat = new LinkedHashSet<>();
+        for (var mon : danhMucDao.layMonHoc("", Integer.MAX_VALUE, 0)) {
+            var cotHienCo = dao.layMauCot(termId, mon.id());
+            int soCotThem = 0;
+            for (String mau : List.of("TX1", "TX2", "GK", "CK")) {
+                if (!request.codes().contains(mau) || daCoCot(cotHienCo, mau)) continue;
+
+                String loai = mau.startsWith("TX") ? "TX" : mau;
+                String maCot = mau + "_" + mon.code() + "_" + termId;
+                luuCot(termId, mon.id(), maCot, loai);
+                soCotThem++;
+            }
+            if (soCotThem > 0) {
+                soCotMoi += soCotThem;
+                soMonCapNhat++;
+                boSungCotChoLop(termId, mon.id(), lopCapNhat);
+            }
+        }
+        lopCapNhat.forEach(dao::tangPhienBanLop);
+        return new KetQuaApDungCotMau(soCotMoi, soMonCapNhat);
+    }
+
+    private boolean daCoCot(List<CotMauResponse> cacCot, String mau) {
+        // Mỗi môn chỉ cần một GK và một CK, kể cả cột có mã tự đặt.
+        if (!mau.startsWith("TX")) {
+            return cacCot.stream().anyMatch(cot -> mau.equals(cot.kind()));
+        }
+        for (var cot : cacCot) {
+            if (!"TX".equals(cot.kind())) continue;
+            // Nhận cả TX1, TX1_MH01_19 và TX 1, tránh nhầm TX10 với TX1.
+            String ma = cot.code().strip().toUpperCase(Locale.ROOT).replaceFirst("^TX[ _-]*0*", "TX");
+            if (ma.split("[ _-]", 2)[0].equals(mau)) return true;
+        }
+        return false;
+    }
+
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public KetQuaLuuCotMau luuCotMau(long termId, long subjectId, String code, LuuCotMauRequest request){
@@ -46,21 +94,38 @@ public class CauHinhMonLopServiceImpl implements CauHinhMonLopService {
 
         layNamCuaKy(termId, true);
         kiemTraMon(subjectId);
-        CotMauResponse cotMau = dao.layHoacTaoCot(termId, subjectId, maCot, request.kind());
-        if (!cotMau.kind().equals(request.kind())) {
+        CotMauResponse cotMau = luuCot(termId, subjectId, maCot, request.kind());
+        Set<Long> lopCapNhat = new LinkedHashSet<>();
+        boSungCotChoLop(termId, subjectId, lopCapNhat);
+        lopCapNhat.forEach(dao::tangPhienBanLop);
+        return new KetQuaLuuCotMau(cotMau.slotId(), cotMau.code(), cotMau.kind(), lopCapNhat.size());
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void xoaCotMau(long termId, long subjectId, long slotId) {
+        namHocWriteGuard.kiemTraHocKy(termId);
+        layNamCuaKy(termId, true);
+        kiemTraMon(subjectId);
+        var lopBiAnhHuong = dao.xoaCotMau(termId, subjectId, slotId);
+        lopBiAnhHuong.forEach(dao::tangPhienBanLop);
+    }
+
+    private CotMauResponse luuCot(long termId, long subjectId, String maCot, String loai) {
+        var cotMau = dao.layHoacTaoCot(termId, subjectId, maCot, loai);
+        if (!cotMau.kind().equals(loai)) {
             throw new LoiNamHoc(409, "SLOT_KIND_CONFLICT", "kind",
                     "Cột " + maCot + " đã tồn tại với loại " + cotMau.kind());
         }
+        return cotMau;
+    }
 
-        int soLopDaCapNhat = 0;
-        for(var lop : dao.layLopDangHoc(termId, subjectId)){
-            int soLienKetMoi = dao.boSungCotConThieu(lop.offeringId());
-            if(soLienKetMoi > 0){
-                dao.tangPhienBanLop(lop.lopId());
-                soLopDaCapNhat++;
+    private void boSungCotChoLop(long termId, long subjectId, Set<Long> lopCapNhat) {
+        for (var lop : dao.layLopDangHoc(termId, subjectId)) {
+            if (dao.boSungCotConThieu(lop.offeringId()) > 0) {
+                lopCapNhat.add(lop.lopId());
             }
         }
-        return new KetQuaLuuCotMau(cotMau.slotId(), cotMau.code(), cotMau.kind(), soLopDaCapNhat);
     }
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

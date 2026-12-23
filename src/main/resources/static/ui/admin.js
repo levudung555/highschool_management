@@ -120,6 +120,28 @@ const kinds = [
   ["GK", "Giữa kỳ"],
   ["CK", "Cuối kỳ"],
 ];
+const slotTemplates = ["TX1", "TX2", "GK", "CK"];
+
+function slotTemplateBar() {
+  const selectedTerm = termId;
+  async function applyTemplates() {
+    const codes = checked("slotTemplate").map((index) => slotTemplates[index]);
+    if (!codes.length) return notify("Hãy chọn ít nhất một cột mẫu.");
+    const result = await api("terms/" + selectedTerm + "/slot-templates", "PUT", { codes });
+    notify(result.createdCount
+      ? `Đã thêm ${result.createdCount} cột cho ${result.subjectCount} môn.`
+      : "Tất cả môn đã có đủ các cột đã chọn.");
+    if (activePage === "subjects" && termId === selectedTerm) await renderPage();
+  }
+  return `<div class="slot-templates">
+    <div><strong>Cột mẫu</strong><p>Chỉ thêm cột còn thiếu trong học kỳ này.</p></div>
+    <div class="slot-options" role="group" aria-label="Chọn cột mẫu">
+      ${slotTemplates.map((code, i) => check("slotTemplate", i, code)).join("")}
+    </div>
+    ${primary("Áp dụng cho tất cả các môn", applyTemplates)}
+  </div>`;
+}
+
 async function subjectSlots() {
   const subjects = await list("subjects");
   return Promise.all(
@@ -131,6 +153,46 @@ async function subjectSlots() {
 }
 views.subjects = async () => {
   const subjects = await subjectSlots();
+  const closed = today() > yearData().ends;
+  function slotLabel(subject, slot) {
+    const suffix = "_" + subject.code + "_" + termId;
+    const short = slotTemplates.find((code) => code + suffix === slot.code);
+    // Khi có cả GK và GK_MH01_19, giữ mã đầy đủ để tránh xóa nhầm.
+    if (!short || subject.slots.some((other) => other.code === short)) return slot.code;
+    return short;
+  }
+  function confirmDeleteSlot(subject, slot) {
+    const term = terms.find((t) => t.id == termId);
+    const kind = kinds.find(([key]) => key === slot.kind)?.[1] || slot.kind;
+    dialog(
+      "Xóa cột điểm",
+      `<div class="slot-delete-confirm">
+        <strong>${e(subject.name)} · ${e(slot.code)} (${e(kind)})</strong>
+        <p>Học kỳ ${e(term.num)} · Năm học ${e(yearData().code)}</p>
+        <p>Cột này sẽ bị xóa khỏi <b>tất cả các lớp</b> học môn ${e(subject.name)} trong học kỳ này. Bạn có chắc chắn muốn xóa?</p>
+      </div>`,
+      "Xóa cột",
+      async () => {
+        await api(subject.path + "/" + slot.slotId, "DELETE");
+        notify("Đã xóa cột " + slot.code + " của môn " + subject.name + ".");
+        await renderPage();
+      },
+    );
+  }
+  function slotButtons(subject) {
+    const order = { TX: 1, GK: 2, CK: 3 };
+    const slots = [...subject.slots].sort((a, b) =>
+      order[a.kind] - order[b.kind] || a.code.localeCompare(b.code, "vi", { numeric: true })
+    );
+    if (!slots.length) return '<span class="text-secondary">Chưa có cột</span>';
+    return bar(...slots.map((slot) => {
+      const label = slotLabel(subject, slot);
+      if (closed) return `<span>${e(label)}</span>`;
+      const remove = action("×", () => confirmDeleteSlot(subject, slot), "light slot-remove", "",
+        "Xóa cột " + slot.code + " của môn " + subject.name);
+      return `<span class="slot-pair">${action(label, () => slotForm(subject, slot))}${remove}</span>`;
+    }));
+  }
   function slotForm(s, slot) {
     dialog(
       "Mẫu cột · " + s.name,
@@ -152,15 +214,17 @@ views.subjects = async () => {
   }
   const templates = panel(
     "Mẫu đánh giá theo môn",
-    grid(
-      ["Môn", "Đánh giá", "Cột điểm", ""],
-      subjects.map((s) => [
-        e(s.name),
-        s.mode === "NUMBER" ? "Điểm số" : "Nhận xét",
-        bar(...s.slots.map((x) => action(x.code, () => slotForm(s, x)))),
-        action("Thêm cột", () => slotForm(s), "light", "Plus"),
-      ]),
-    ),
+    (!closed && subjects.length ? slotTemplateBar() : "") +
+      '<div class="subject-slots">' +
+      grid(
+        ["Môn", "Đánh giá", "Cột điểm", ""],
+        subjects.map((s) => [
+          e(s.name),
+          s.mode === "NUMBER" ? "Điểm số" : "Nhận xét",
+          slotButtons(s),
+          closed ? "" : action("Thêm cột", () => slotForm(s), "light", "Plus"),
+        ]),
+      ) + "</div>",
   );
   if (!classes.length) return templates + empty("Tạo lớp để gán môn.");
   const path = "classes/" + classId + "/offerings";

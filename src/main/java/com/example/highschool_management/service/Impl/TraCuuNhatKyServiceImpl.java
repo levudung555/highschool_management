@@ -1,9 +1,11 @@
 package com.example.highschool_management.service.impl;
 
+import com.example.highschool_management.dao.DiemDanhDao;
 import com.example.highschool_management.dao.TraCuuNhatKyDao;
 import com.example.highschool_management.dao.TraCuuNhatKyDao.PhamVi;
 import com.example.highschool_management.dto.request.LocNhatKy;
 import com.example.highschool_management.dto.response.NhatKyResponse;
+import com.example.highschool_management.dto.response.ThongKeDiemDanh;
 import com.example.highschool_management.exception.LoiNamHoc;
 import com.example.highschool_management.service.TraCuuNhatKyService;
 import com.example.highschool_management.dao.TaiKhoanDao;
@@ -23,6 +25,7 @@ public class TraCuuNhatKyServiceImpl implements TraCuuNhatKyService {
     private final TraCuuNhatKyDao dao;
     private final TaiKhoanDao taiKhoan;
     private final ObjectMapper mapper;
+    private final DiemDanhDao diemDanh;
 
     private PhamVi phamVi(String user) {
         var tk = taiKhoan.findByTenDangNhap(user)
@@ -41,9 +44,46 @@ public class TraCuuNhatKyServiceImpl implements TraCuuNhatKyService {
 
     @Override
     public NhatKyResponse.ChiTiet chiTiet(String user, long id) {
-        var row = dao.chiTiet(phamVi(user), id).orElseThrow(() ->
+        var scope = phamVi(user);
+        var row = dao.chiTiet(scope, id).orElseThrow(() ->
                 new LoiNamHoc(404, "LOG_NOT_FOUND", "id", "Không tìm thấy nhật ký trong phạm vi được xem"));
-        return new NhatKyResponse.ChiTiet(row.entry(), locDuLieu(mapper.readValue(row.json(), Object.class)));
+        var entry = row.entry();
+        Object changes = locDuLieu(mapper.readValue(row.json(), Object.class));
+        if ("BUOI_DIEM_DANH".equals(entry.entity())
+                && ("CREATE".equals(entry.action()) || "UPDATE".equals(entry.action()))
+                && changes instanceof Map<?, ?> fields && !fields.containsKey("attendanceSummary")
+                && fields.get("studentYearId") instanceof Number studentId) {
+            changes = boSungPhieuHienTai(user, scope, entry.objectKey(), studentId.longValue(), fields);
+        }
+        return new NhatKyResponse.ChiTiet(entry, changes);
+    }
+
+    // Nhật ký cũ chỉ ghi một học sinh. Chỉ bổ sung phiếu hiện tại nếu còn quyền xem lớp.
+    private Map<?, ?> boSungPhieuHienTai(String user, PhamVi scope, String key, long hoSo, Map<?, ?> fields) {
+        long maBuoi;
+        try {
+            maBuoi = Long.parseLong(key);
+        } catch (NumberFormatException ex) {
+            return fields;
+        }
+        var buoi = dao.timBuoiDiemDanh(maBuoi).orElse(null);
+        if (buoi == null) return fields;
+        if (!scope.admin()) {
+            var ky = diemDanh.timHocKy(buoi.classId(), buoi.day(), false);
+            if (ky.isEmpty() || diemDanh.timGiaoVienChuNhiem(user, buoi.classId(), ky.get().id(), false).isEmpty()) {
+                return fields;
+            }
+        }
+        var ds = diemDanh.docPhieu(buoi.classId(), buoi.day(), maBuoi);
+        var hs = ds.stream().filter(dong -> dong.studentYearId() == hoSo).findFirst().orElse(null);
+        if (hs == null) return fields;
+        var result = new LinkedHashMap<String, Object>();
+        fields.forEach((k, v) -> result.put(k.toString(), v));
+        result.put("studentName", hs.name());
+        result.put("studentCode", hs.code());
+        result.put("currentAttendance", true);
+        result.put("attendanceSummary", ThongKeDiemDanh.tuPhieu(buoi.className(), buoi.day(), buoi.shift(), ds));
+        return result;
     }
 
     // Loại thông tin xác thực kể cả trong các bản ghi cũ có cấu trúc lồng nhau.
